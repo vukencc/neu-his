@@ -48,11 +48,13 @@ npm run dev
 
 | 开发者 | 主责 | 第一张任务 |
 | --- | --- | --- |
-| D1 | 架构与数据模型、身份安全、事务、AI、性能和发布 | T01 契约与权限矩阵 |
-| D2 | 挂号收费窗口 | T04 挂号及两次结算 |
-| D3 | 门诊病历与确诊界面 | T05 接诊到确诊 |
-| D4 | 检查流程与医技组件 | T06 申请、执行和报告 |
-| D5 | 处方明细与药房界面 | T07 处方及发药 |
+| D1 | 架构与数据模型、身份安全、事务、AI、性能和发布 | [T01](https://github.com/vukencc/neu-his/issues/1) 契约与权限矩阵 |
+| D2 | 挂号收费窗口 | [T04](https://github.com/vukencc/neu-his/issues/4) 挂号及两次结算 |
+| D3 | 门诊病历与确诊界面 | [T05](https://github.com/vukencc/neu-his/issues/5) 接诊到确诊 |
+| D4 | 检查流程与医技组件 | [T06](https://github.com/vukencc/neu-his/issues/6) 申请、执行和报告 |
+| D5 | 处方明细与药房界面 | [T07](https://github.com/vukencc/neu-his/issues/7) 处方及发药 |
+
+[第一次联调与提交流程](docs/first-pr.md) 提供从选任务到确认合并的完整示例。
 
 主分支采用 PR 和 squash 合并。将工作保留为草稿，准备好接受自动评审时再转为 Ready。贡献前请阅读 [安全约定](SECURITY.md)。
 
