@@ -9,8 +9,10 @@ import static java.util.Map.entry;
 
 record Interview(String symptom, String duration, String extra) {
     static final Interview EMPTY = new Interview("","","");
-    private static final Pattern URGENT = Pattern.compile(
-            "(?<denied>(?<!有|不|非|不是|无法|不能)(?:没有|没|无|不伴有?|否认|未见|未出现)(?:出现|发生|过)?)?"
+    // 所有症状共用同一规则。只处理紧邻的明确否定，不把双重否定当作排除依据。
+    private static final String NEGATION = "(?<denied>(?<!有|不|非|不是|无法|不能)"
+            + "(?:没有|没|无|不伴随?|否认有?|未见|未|不是|不)(?:出现|发生|过|伴随|伴有|有)?)?";
+    private static final Pattern URGENT = Pattern.compile(NEGATION
             + "(?:胸痛|胸口[疼痛]|呼吸困难|喘不上气|昏迷|抽搐|意识丧失|失去意识|大出血)");
     private static final Pattern PRIVATE = Pattern.compile("@|(?:[0-9][ -]*){7}|身份证|手机号|我叫|姓名|住址|电话");
     private static final Pattern TIME = Pattern.compile(
@@ -25,7 +27,8 @@ record Interview(String symptom, String duration, String extra) {
             entry("眼痒","眼睛痒"),entry("眼痛","眼痛"),entry("眼睛疼","眼痛"),entry("眼睛痛","眼痛"),
             entry("牙痛","牙痛"),entry("牙疼","牙痛"),entry("牙龈肿痛","牙龈肿痛"),
             entry("扭伤","扭伤"),entry("崴脚","扭伤"),entry("关节痛","关节痛"),entry("关节疼","关节痛"));
-    private static final Pattern SIGNS = Pattern.compile("(没有|无|不伴有?|没)?(" + String.join("|",ALIASES.keySet()) + ")");
+    private static final Pattern SIGNS = Pattern.compile(NEGATION
+            + "(?<label>" + String.join("|", ALIASES.keySet()) + ")");
     private static final Pattern NONE = Pattern.compile("^(没有|无|没|否|没有了|都没有)[。.!！]?$|无其他|没有其[他它]|没有伴随|无伴随");
 
     static String clean(String text) {
@@ -46,7 +49,9 @@ record Interview(String symptom, String duration, String extra) {
         if (PRIVATE.matcher(line).find()) throw new TriageProblem(400,"PRIVATE_INPUT","请勿输入个人信息");
         var matches=SIGNS.matcher(line);
         var labels=new LinkedHashSet<String>();
-        while (matches.find()) if (matches.group(1)==null) labels.add(ALIASES.get(matches.group(2)));
+        while (matches.find()) {
+            if (matches.group("denied") == null) labels.add(ALIASES.get(matches.group("label")));
+        }
         String main=symptom.isEmpty() ? labels.stream().findFirst().orElse("") : symptom;
         if (main.isBlank()) throw new TriageProblem(400,"UNKNOWN_SYMPTOM","请用模拟症状描述主要不适，例如咳嗽或皮疹");
         labels.remove(main);

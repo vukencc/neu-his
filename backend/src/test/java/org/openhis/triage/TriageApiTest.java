@@ -212,6 +212,26 @@ class TriageApiTest {
     }
 
     @Test
+    void deniedSymptomsAreNotSentAsTheChiefComplaintOrAnAccompanyingSymptom() throws Exception {
+        when(model.question("牙痛", "3天")).thenReturn("有其他症状吗？");
+        when(model.recommend("牙痛", "3天", "没有")).thenReturn(6L);
+        for (var text : List.of("否认咳嗽，牙痛3天", "未出现发烧，牙疼3天", "牙痛3天，否认有咳嗽",
+                "不咳嗽，牙痛3天", "没有咳嗽，牙痛3天，不伴有发热")) {
+            var key = start();
+            var next = send(key, 0, text);
+            phase(next, "ASKING", 1);
+            assertThat(next.path("symptom").asText()).isEqualTo("牙痛");
+            assertThat(next.path("extra").asText()).isEmpty();
+            assertThat(send(key, 1, "没有").at("/recommended/id").asLong()).isEqualTo(6);
+        }
+        verify(model, times(5)).recommend("牙痛", "3天", "没有");
+        verify(model, never()).recommend(eq("咳嗽"), anyString(), anyString());
+        var key = start();
+        error(postBody(key, "/messages", Map.of("revision", 0, "text", "否认咳嗽"), 400), "UNKNOWN_SYMPTOM");
+        phase(state(key), "ASKING", 0);
+    }
+
+    @Test
     void negationCannotHideAnotherUrgentMention() throws Exception {
         for (var text : List.of("没有胸痛但呼吸困难", "胸痛，无抽搐", "昨天没有胸痛，今天胸痛",
                 "不是没有胸痛", "不能否认胸痛")) {
