@@ -5,7 +5,7 @@
 
 五人协作的门诊教学工程。用同一次模拟挂号串起接诊、检查、缴费、结果回传和发药。本项目仅使用虚构数据，不用于实际诊疗。
 
-[认领任务](https://github.com/vukencc/neu-his/issues) · [五人分工](docs/team.md) · [32 项验收矩阵](docs/acceptance.md) · [如何提交 PR](CONTRIBUTING.md) · [自动评审](docs/automation.md)
+[认领任务](https://github.com/vukencc/neu-his/issues) · [五人分工](docs/team.md) · [联调接口](docs/api.md) · [需求与权限](docs/requirements.md) · [32 项验收矩阵](docs/acceptance.md) · [如何提交 PR](CONTRIBUTING.md) · [自动评审](docs/automation.md)
 
 ## 当前可运行的部分
 
