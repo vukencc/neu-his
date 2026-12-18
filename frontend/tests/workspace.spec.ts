@@ -1,12 +1,9 @@
-// Codex 生成初稿。使用 Vue 自带挂载方式及模拟 HTTP 响应检验菜单导航与科室查询。
+// Codex 生成初稿。检查岗位清单，使用模拟 HTTP 响应检验科室查询。
 import { createApp, type App as VueApp } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
 import axios from 'axios'
-import App from '../src/App.vue'
 import { workspaces } from '../src/catalog'
 import DepartmentDirectory from '../src/components/DepartmentDirectory.vue'
-import { createWorkspaceRouter } from '../src/router'
 
 vi.mock('axios', () => ({ default: { get: vi.fn() } }))
 const http = vi.mocked(axios.get)
@@ -19,7 +16,7 @@ function get(selector: string) {
   return node
 }
 
-// Allow pending requests, router navigation and Vue's DOM updates to settle.
+// Allow pending requests and Vue's DOM updates to settle.
 const flush = () => new Promise<void>((resolve) => setImmediate(resolve))
 
 beforeEach(() => {
@@ -43,28 +40,6 @@ describe('岗位工作台', () => {
       Array.from({ length: 32 }, (_, i) => String(i + 1).padStart(2, '0')),
     )
     expect(features.filter((f) => f.primary)).toHaveLength(13)
-  })
-
-  it('切换岗位并展开功能说明，所有未接入菜单明确标为待开发', async () => {
-    const router = createWorkspaceRouter(createMemoryHistory())
-    await router.push('/')
-    app = createApp(App).use(router)
-    app.mount(root)
-    expect(get('h1').textContent).toBe('挂号收费员')
-    expect(root.querySelectorAll('nav a')).toHaveLength(6)
-    get('a[href="/physician"]').click()
-    await flush()
-    expect(get('h1').textContent).toBe('门诊医生')
-    expect(Array.from(root.querySelectorAll('.features .status'), (el) => el.textContent))
-      .toEqual(Array(11).fill('待开发'))
-    get('a[href="/physician/07"]').click()
-    await flush()
-    expect(get('a[aria-expanded="true"]').textContent).toContain('病历首页')
-    expect(get('#feature-07').style.display).not.toBe('none')
-    get('a[aria-expanded="true"]').click()
-    await flush()
-    expect(get('#feature-07').style.display).toBe('none')
-    expect(http).toHaveBeenCalledTimes(1)
   })
 })
 

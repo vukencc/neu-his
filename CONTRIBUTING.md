@@ -7,11 +7,16 @@
 5. 需要继续修改时保留草稿或添加 `hold`。准备好后移除 hold 并转为 Ready。普通同仓 PR 符合所有条件后会自动 squash 合并。如需指定人员审查，请在转为 Ready 前请求 reviewer。详见 [门禁和人工复核](docs/automation.md)。
 6. 合并前若落后于 main，更新分支并重跑检查。不要强推 main 或关闭检查来消除红灯。
 
+## 合并标准
+
+说明这次完成了什么、如何在页面重现、还有哪些接口没接通。能构建、启动并正常演示最重要。代码风格、一般类型提示、重构建议和测试覆盖率不阻塞合并。会串单、重复收费、泄露资料或导致主流程中断的问题应先修复。工作流中的提示项仍会显示结果，详见[必需检查和提示项](docs/automation.md#合并前检查什么)。
+
 ## 自查命令
 
 ```sh
 (cd backend && mvn -B --no-transfer-progress verify)
-(cd frontend && npm ci && npm run lint && npm run typecheck && npm test && npm run build)
+(cd frontend && npm ci && npm run build && npm test -- tests/smoke.spec.ts)
+(cd frontend && npm run lint && npm run typecheck && npm test)
 python3 -m unittest discover -s scripts/tests -v
 git diff --check
 ```

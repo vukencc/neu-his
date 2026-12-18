@@ -33,4 +33,4 @@ git push -u origin HEAD
 
 ## 观察合并结果
 
-将 PR 转为 Ready 后，在 Checks 中查看 frontend、backend、policy，在提交状态和评审记录中核对 codex/review。新增提交会使之前版本的评审失效。遇到阻断问题时查看 [自动评审规则](automation.md)，不要绕过保护。合并后在 main 拉取最新代码，确认 [验收矩阵](acceptance.md) 对应的行为。
+将 PR 转为 Ready 后，在 Checks 中查看 frontend、backend、policy，在提交状态和评审记录中核对 codex/review。标记为 advisory 的步骤只作提示。新增提交会使之前版本的评审失效。遇到阻断问题时查看 [自动评审规则](automation.md)，不要绕过保护。合并后在 main 拉取最新代码，确认 [验收矩阵](acceptance.md) 对应的行为。
