@@ -13,7 +13,10 @@ from urllib.parse import quote
 
 CONTEXT = "codex/review"
 CHECKS = {"backend", "frontend", "policy"}
-REVIEW_VERSION = "v2"
+REVIEW_VERSION = "v3"
+# Keep a verified owner's entire text diff in one review, with room for the rules and response.
+DEFAULT_LIMITS = (60, 80_000)
+OWNER_LIMITS = (100, 384_000)
 RULE_PATHS = {".github/workflows/ci.yml", ".github/protection.json", "AGENTS.md",
               "scripts/review.py", "scripts/tests/test_review.py",
               "frontend/tests/smoke.spec.ts", "backend/scripts/smoke.py"}
@@ -78,9 +81,10 @@ def validate(result):
     return result
 
 
-def changes(files, count):
+def changes(files, count, verified_owner=False):
     # Avoid approving GitHub's omitted, truncated, binary or oversized diffs.
-    if len(files) != count or not 0 < len(files) <= 60:
+    file_limit, byte_limit = OWNER_LIMITS if verified_owner else DEFAULT_LIMITS
+    if len(files) != count or not 0 < len(files) <= file_limit:
         return None
     diff = []
     for f in files:
@@ -91,7 +95,7 @@ def changes(files, count):
                 or added + removed != f["changes"]):
             return None
         diff.append({k: f[k] for k in ("filename", "previous_filename", "status", "patch") if k in f})
-    return diff if len(json.dumps(diff, ensure_ascii=False).encode()) < 80000 else None
+    return diff if len(json.dumps(diff, ensure_ascii=False).encode()) < byte_limit else None
 
 
 def pr_runs(root, number, sha):
@@ -122,7 +126,8 @@ def owner_pushes(root, head, owner):
 
 def owner_submission(pr, repo, number):
     owner = repo.split("/")[0]
-    if pr["user"]["login"] != owner or not 0 < pr.get("commits", 0) <= 100:
+    if ((pr["head"]["repo"] or {}).get("full_name") != repo
+            or pr["user"]["login"] != owner or not 0 < pr.get("commits", 0) <= 100):
         return False
     root = "repos/" + repo
     if not owner_pushes(root, pr["head"], owner):
@@ -134,15 +139,16 @@ def owner_submission(pr, repo, number):
                     (c.get("committer") or {}).get("login") in (owner, "web-flow") for c in commits))
 
 
-def needs_human(pr, files, repo, number):
+def needs_human(pr, files, repo, *, verified_owner):
+    # This exemption only concerns the second vote. A manual or failed review still holds.
+    if verified_owner:
+        return False
     if (pr["head"]["repo"] or {}).get("full_name") != repo:
         return True
-    rules = False
     for f in files:
         for path in (f["filename"], f.get("previous_filename", f["filename"])):
             if path in RULE_PATHS:
-                rules = True
-                continue
+                return True
             if (path.startswith("backend/src/main/") and
                     re.search(r"payment|billing|prescription|refund", path, re.I)):
                 return True
@@ -152,7 +158,7 @@ def needs_human(pr, files, repo, number):
                                  r"backend/src/(?:main|test)/java/[\w./-]+\.java)", path)
                     or re.search(r"(security|token|credential|auth|permission|\.\.|/\.)", path, re.I)):
                 return True
-    return rules and not owner_submission(pr, repo, number)
+    return False
 
 
 def active(pr):
@@ -193,8 +199,9 @@ def check_pr(repo, number, owner, apply):
                  and r["commit_id"] == sha and r["state"] == "COMMENTED"
                  and (r["body"] or "").startswith(marker)), None)
     files = api(url + "/files?per_page=100")
-    diff = changes(files, pr["changed_files"])
-    human = needs_human(pr, files, repo, number)
+    verified_owner = owner_submission(pr, repo, number)
+    diff = changes(files, pr["changed_files"], verified_owner)
+    human = needs_human(pr, files, repo, verified_owner=verified_owner)
     if last:
         verdict = last["body"][len(marker):].split(" ", 1)[0]
         if verdict not in ("pass", "block", "manual"):
@@ -246,7 +253,7 @@ def check_pr(repo, number, owner, apply):
     current = api(url)
     if (not active(current) or current["head"]["sha"] != sha or current["base"]["sha"] != base
             or current["mergeable_state"] != "clean" or current["mergeable"] is not True
-            or current["requested_reviewers"] or current["requested_teams"]):
+            or (not verified_owner and (current["requested_reviewers"] or current["requested_teams"]))):
         return "waiting for clean, current PR"
     latest = api(url + "/reviews?per_page=100")
     ok, veto = trusted_approval(latest, pr["user"]["login"], sha)

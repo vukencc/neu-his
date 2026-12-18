@@ -196,8 +196,58 @@ class GateTests(unittest.TestCase):
         for fields in [dict(sha="old"), dict(author=None), dict(committer={"login": "dev"})]:
             with patch.dict(self.commits[0], fields):
                 self.assert_held()
-        self.files[0]["previous_filename"] = "backend/pom.xml"
+
+    # Codex 辅助编写。重命名的原路径与当前路径都应按同一提交身份判断。
+    def test_verified_owner_can_submit_sensitive_paths_including_renames(self):
+        self.pr.update(user={"login": self.owner}, commits=1)
+        for path in ["backend/src/main/resources/db/schema.sql", "backend/src/main/java/his/security/Rules.java",
+                     "frontend/package-lock.json", "backend/src/main/java/his/PaymentService.java", "docs/openapi.yaml"]:
+            with self.subTest(path=path), patch.dict(self.files[0], filename=path):
+                self.assertEqual(self.gate(), "merged 1234")
+                with patch.dict(self.history[0], actor={"login": "dev"}):
+                    self.assertEqual(self.gate(), "pending")
+                with patch.dict(self.pr["user"], login="dev"):
+                    self.assertEqual(self.gate(), "pending")
+        self.files[0].update(filename="scripts/review.py", previous_filename="backend/pom.xml")
+        self.assertEqual(self.gate(), "merged 1234")
+
+    def test_owner_sensitive_change_still_needs_review_and_ci(self):
+        self.pr.update(user={"login": self.owner}, commits=1)
+        self.files[0]["filename"] = "backend/src/main/resources/db/schema.sql"
+        self.assertEqual(self.gate("block"), "failure")
+        self.assertEqual(self.gate("manual"), "pending")
+        with patch.dict(self.run, conclusion="failure"):
+            self.assert_held()
+        self.reviews = [self.vote("CHANGES_REQUESTED")]
         self.assert_held()
+
+    def test_verified_owner_does_not_need_an_optional_vote(self):
+        self.pr.update(user={"login": self.owner}, commits=1, requested_reviewers=[{"login": "alice"}])
+        self.assertEqual(self.gate(), "merged 1234")
+        self.reviews = [self.vote("CHANGES_REQUESTED")]
+        self.assertEqual(self.gate(), "failure")
+
+    def test_large_owner_diff_is_reviewed_whole_or_held(self):
+        self.files = [dict(self.files[0], filename=f"docs/{i}.md", patch=self.files[0]["patch"] + "x" * 4000)
+                      for i in range(64)]
+        self.pr.update(changed_files=len(self.files), commits=1)
+        self.assertEqual(self.gate(), "pending")
+        self.pr["user"]["login"] = self.owner
+        self.assertEqual(self.gate("block"), "failure")
+        self.assertEqual(self.gate("manual"), "pending")
+        with patch.object(review, "api", self.gh), patch.object(review, "review_model",
+                return_value=dict(verdict="pass", summary="通过", findings=[])) as model:
+            self.assertEqual(review.check_pr(self.repo, 1, self.owner, True), "merged 1234")
+            reviewed = model.call_args.args[0]
+            self.assertEqual([(r["filename"], r["patch"]) for r in reviewed],
+                             [(f["filename"], f["patch"]) for f in self.files])
+        with patch.dict(self.history[0], actor={"login": "dev"}):
+            self.assertEqual(self.gate(), "pending")
+        for patch_text in ["", "@@ -1 +1 @@\n-a", self.files[0]["patch"] + "x" * 384_000]:
+            with patch.dict(self.files[0], patch=patch_text):
+                self.assertEqual(self.gate(), "pending")
+        self.files.pop()
+        self.assertEqual(self.gate(), "pending")
 
     def test_reruns_do_not_grant_or_remove_credit_for_a_push(self):
         self.files[0]["filename"] = "scripts/review.py"
@@ -248,7 +298,7 @@ class GateTests(unittest.TestCase):
         self.assertFalse(settings["allow_force_pushes"] or settings["allow_deletions"])
 
     def test_old_review_policy_is_not_reused(self):
-        tag = f"<!-- his-review:v1 {self.pr['base']['sha']} {self.sha} pass -->"
+        tag = f"<!-- his-review:v2 {self.pr['base']['sha']} {self.sha} pass -->"
         self.reviews = [dict(self.vote("COMMENTED", author=self.owner), body=tag)]
         self.assertEqual(self.gate("block"), "failure")
         self.assertEqual(self.writes[0][1], "reviews")
