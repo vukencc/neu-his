@@ -6,7 +6,10 @@ import os
 import time
 
 
+# Spring Boot and these HTTP requests use the same port in both CI profiles.
 PORT = int(os.getenv("SERVER_PORT", "8080"))
+if not 1 <= PORT <= 65535:
+    raise SystemExit("SERVER_PORT 必须是 1 到 65535 之间的端口号。")
 EXPECTED = [
     {"id": 1, "name": "内科"},
     {"id": 2, "name": "外科"},
@@ -25,6 +28,7 @@ def get(path):
 
 
 def verify():
+    print(f"正在检查 127.0.0.1:{PORT} 上的服务。", flush=True)
     deadline = time.monotonic() + 60
     while time.monotonic() < deadline:
         try:
