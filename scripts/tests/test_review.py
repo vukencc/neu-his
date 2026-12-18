@@ -23,7 +23,8 @@ class GateTests(unittest.TestCase):
         self.history = [dict(activity_type="branch_creation", ref="refs/heads/codex/policy",
                              actor={"login": self.owner}, before="0" * 40, after=self.sha)]
         self.commits = [dict(sha=self.sha, author={"login": self.owner}, committer={"login": self.owner})]
-        self.run = dict(id=5, run_number=6, actor={"login": self.owner}, head_sha=self.sha, event="pull_request", path=".github/workflows/ci.yml",
+        self.run = dict(id=5, run_number=6, actor={"login": self.owner}, triggering_actor={"login": self.owner},
+                        head_sha=self.sha, event="pull_request", path=".github/workflows/ci.yml",
                         conclusion="success", pull_requests=[{"number": 1}])
         self.runs = [self.run]
         self.jobs = [dict(name=k, conclusion="success") for k in ["backend", "frontend", "policy"]]
@@ -181,6 +182,9 @@ class GateTests(unittest.TestCase):
             self.assert_held()
         with patch.dict(self.run, actor={"login": "dev"}):
             self.assert_held()
+        for rerunner in ({"login": "dev"}, None):
+            with patch.dict(self.run, triggering_actor=rerunner):
+                self.assert_held()
         self.runs.append(dict(self.run, run_number=5, actor={"login": "dev"}))
         self.assert_held()
         self.runs.pop()

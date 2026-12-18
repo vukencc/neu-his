@@ -128,8 +128,11 @@ def owner_submission(pr, repo, number):
     if not owner_pushes(root, pr["head"], owner):
         return False
     runs = pr_runs(root, number, pr["head"]["sha"])
-    if not runs or len(runs) >= 100 or any((r.get("actor") or {}).get("login") != owner for r in runs):
+    if not runs or len(runs) >= 100:
         return False
+    for run in runs:
+        if any((run.get(key) or {}).get("login") != owner for key in ("actor", "triggering_actor")):
+            return False
     commits = api(f"{root}/pulls/{number}/commits?per_page=100")
     return (len(commits) == pr["commits"] and commits[-1]["sha"] == pr["head"]["sha"]
             and all((c.get("author") or {}).get("login") == owner and

@@ -34,17 +34,14 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
-      - name: Open the workspace and navigate to the medical record
-        run: npm test -- tests/smoke.spec.ts
+      - name: Check workspace startup, navigation and application behavior
+        run: npm test
       - name: Lint (advisory)
         continue-on-error: true
         run: npm run lint
       - name: Type check (advisory)
         continue-on-error: true
         run: npm run typecheck
-      - name: Full frontend suite (advisory)
-        continue-on-error: true
-        run: npm test
 
   backend:
     name: backend
@@ -81,7 +78,7 @@ jobs:
           java-version: '17'
           cache: maven
           cache-dependency-path: backend/pom.xml
-      - run: mvn -B --no-transfer-progress -Dmaven.test.skip=true package
+      - run: mvn -B --no-transfer-progress verify
       - name: Start the default JAR and check HTTP responses
         run: |
           set -euo pipefail
@@ -114,9 +111,6 @@ jobs:
         run: |
           ttl=$(docker exec "$REDIS_ID" redis-cli TTL 'his:departments::active')
           test "$ttl" -gt 0 && test "$ttl" -le 300 || exit 1
-      - name: Full backend suite (advisory)
-        continue-on-error: true
-        run: mvn -B --no-transfer-progress test
 
   policy:
     name: policy

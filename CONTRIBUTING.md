@@ -15,8 +15,8 @@
 
 ```sh
 (cd backend && mvn -B --no-transfer-progress verify)
-(cd frontend && npm ci && npm run build && npm test -- tests/smoke.spec.ts)
-(cd frontend && npm run lint && npm run typecheck && npm test)
+(cd frontend && npm ci && npm run build && npm test)
+(cd frontend && npm run lint && npm run typecheck)
 python3 -m unittest discover -s scripts/tests -v
 git diff --check
 ```
