@@ -33,7 +33,7 @@
 | 尚有指定评审者、未解决的讨论、合并冲突、分支落后或保护不完整 | 保持等待 |
 | 同仓普通应用或文档变更、审查通过、CI 全绿且可合并 | 自动 squash，合并后删除仓库内已合并的来源分支 |
 
-同仓业务代码中的 payment、billing、prescription、refund 等名称不会单独触发人工复核。规则文件范围见 [review.py](../scripts/review.py) 的 `RULE_PATHS`。脚本核对 PR 发起账号、当前提交各次 CI 的发起和重跑账号以及全部提交的作者、提交者和最新提交号。还会沿 [GitHub 仓库活动记录](https://docs.github.com/en/rest/repos/repos#list-repository-activities) 从本次提交回查至分支创建，确认每次推送均由所有者完成。若有其他人推送、强推、记录断开或最近 100 条活动无法追溯到分支创建，则转人工。GitHub 网页代提交可识别为 `web-flow`。身份信息缺失、超过 100 个提交或混入其他受限路径时仍需第二人批准。
+同仓业务代码中的 payment、billing、prescription、refund 等名称不会单独触发人工复核。规则文件范围见 [review.py](../scripts/review.py) 的 `RULE_PATHS`。脚本核对 PR 发起账号、全部提交的作者和提交者、最新提交号。还会沿 [GitHub 仓库活动记录](https://docs.github.com/en/rest/repos/repos#list-repository-activities) 从本次提交回查至分支创建，确认每次推送均由所有者完成。若有其他人推送、强推、记录断开或最近 100 条活动无法追溯到分支创建，则转人工。重跑 CI 不改变代码提交归属，无论由谁重跑，仍需当前提交的最新检查通过。GitHub 网页代提交可识别为 `web-flow`。身份信息缺失、超过 100 个提交或混入其他受限路径时仍需第二人批准。
 
 前 100 个开放 PR 按轮检查。单个 PR 达到 100 条评审记录时停止自动处理，需维护者核对。外部 fork 若 GitHub 无法将运行记录关联到该 PR，需人工确认检查后通过受保护的合并入口处理。
 

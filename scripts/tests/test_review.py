@@ -180,14 +180,6 @@ class GateTests(unittest.TestCase):
         self.pr.update(user={"login": self.owner}, commits=1)
         with patch.dict(self.pr["head"], repo={"full_name": "other/fork"}):
             self.assert_held()
-        with patch.dict(self.run, actor={"login": "dev"}):
-            self.assert_held()
-        for rerunner in ({"login": "dev"}, None):
-            with patch.dict(self.run, triggering_actor=rerunner):
-                self.assert_held()
-        self.runs.append(dict(self.run, run_number=5, actor={"login": "dev"}))
-        self.assert_held()
-        self.runs.pop()
         with patch.dict(self.pr, commits=2):
             self.assert_held()
         for fields in [dict(sha="old"), dict(author=None), dict(committer={"login": "dev"})]:
@@ -195,6 +187,15 @@ class GateTests(unittest.TestCase):
                 self.assert_held()
         self.files[0]["previous_filename"] = "backend/pom.xml"
         self.assert_held()
+
+    def test_reruns_do_not_grant_or_remove_credit_for_a_push(self):
+        self.files[0]["filename"] = "scripts/review.py"
+        self.pr.update(user={"login": self.owner}, commits=1)
+        self.run.update(run_attempt=3, triggering_actor={"login": "dev"})
+        self.assertEqual(self.gate(), "merged 1234")
+        self.run.update(triggering_actor={"login": self.owner})
+        self.history[0]["actor"] = {"login": "dev"}
+        self.assertEqual(self.gate(), "pending")
 
     def test_earlier_push_by_other_account_cannot_hide_behind_owner_head(self):
         self.files[0]["filename"] = "scripts/review.py"
