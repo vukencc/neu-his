@@ -46,6 +46,8 @@ npm run dev
 
 ## 从哪里开始
 
+D2 至 D5 可直接复制自己的 [Agent 开工提示词](docs/start-prompts.md)。每段都包含工单、开发范围、页面入口和验证步骤。
+
 | 开发者 | 主责 | 第一张任务 |
 | --- | --- | --- |
 | D1 | 架构与数据模型、身份安全、事务、AI、性能和发布 | [T01](https://github.com/vukencc/neu-his/issues/1) 契约与权限矩阵 |
