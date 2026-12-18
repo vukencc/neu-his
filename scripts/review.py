@@ -143,6 +143,9 @@ def needs_human(pr, files, repo, number):
             if path in RULE_PATHS:
                 rules = True
                 continue
+            if (path.startswith("backend/src/main/") and
+                    re.search(r"payment|billing|prescription|refund", path, re.I)):
+                return True
             if (not re.fullmatch(r"(?:README\.md|CONTRIBUTING\.md|\.github/pull_request_template\.md|"
                                  r"docs/[\w./-]+\.md|"
                                  r"frontend/(?:src|tests)/[\w./-]+\.(?:vue|ts|css)|"

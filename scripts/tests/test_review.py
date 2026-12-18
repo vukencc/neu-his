@@ -149,10 +149,21 @@ class GateTests(unittest.TestCase):
             self.files[0]["previous_filename"] = path
             self.assert_held()
 
-    def test_business_modules_do_not_need_extra_approval_by_name(self):
+    def test_business_views_and_tests_do_not_need_extra_approval_by_name(self):
         for path in ["frontend/src/features/payment/Payment.vue", "frontend/tests/billing.spec.ts",
-                     "backend/src/main/java/his/PrescriptionState.java", "frontend/src/api/refund.ts"]:
+                     "backend/src/test/java/his/PrescriptionStateTest.java", "frontend/src/features/refund/Form.vue"]:
             self.files[0]["filename"] = path
+            self.assertEqual(self.gate(), "merged 1234")
+
+    def test_business_writes_still_require_independent_approval(self):
+        for module in ["Payment", "Billing", "Prescription", "Refund"]:
+            path = f"backend/src/main/java/his/{module}Service.java"
+            with patch.dict(self.files[0], filename=path):
+                self.assertEqual(self.gate(), "pending")
+            with patch.dict(self.files[0], previous_filename=path):
+                self.assertEqual(self.gate(), "pending")
+        self.reviews = [self.vote()]
+        with patch.dict(self.files[0], filename=path):
             self.assertEqual(self.gate(), "merged 1234")
 
     def test_non_owner_cannot_redefine_smoke_checks(self):
