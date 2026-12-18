@@ -1,5 +1,10 @@
 # Codex 辅助搭建。默认仅访问本机内存库，MySQL 的导入步骤见 backend/README.md。
 spring:
+  jackson:
+    deserialization:
+      fail-on-trailing-tokens: true
+    parser:
+      strict-duplicate-detection: true
   application:
     name: his-service
   datasource:

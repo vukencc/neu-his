@@ -30,7 +30,8 @@ class DepartmentApiTest {
         mvc.perform(get("/api/v1/departments"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
-                        [{"id":1,"name":"模拟科室"},{"id":2,"name":"外科"},{"id":3,"name":"检验科"}]
+                        [{"id":1,"name":"模拟科室"},{"id":2,"name":"外科"},{"id":3,"name":"皮肤科"},
+                         {"id":4,"name":"耳鼻喉科"},{"id":5,"name":"眼科"},{"id":6,"name":"口腔科"}]
                         """, JsonCompareMode.STRICT));
     }
 

@@ -1,5 +1,5 @@
 {
-  "name": "his-outpatient-client",
+  "name": "yunzhen-triage",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -18,8 +18,7 @@
     "@element-plus/icons-vue": "^2.3.2",
     "axios": "^1.14.0",
     "element-plus": "^2.13.0",
-    "vue": "^3.5.0",
-    "vue-router": "^4.6.0"
+    "vue": "^3.5.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

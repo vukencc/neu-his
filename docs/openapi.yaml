@@ -1,0 +1,526 @@
+# Codex 辅助编写，依据导诊接口契约与 Java 类型核对。均为虚构教学样例。
+openapi: 3.0.3
+info:
+  title: 云诊 HIS · AI 模拟导诊
+  version: 1.0.0
+  description: |
+    仅供实训。请勿发送姓名、证件、联系方式等个人信息。
+    先创建会话，随后使用响应 token 和最新 revision。每次成功后以服务端返回的完整状态为准。
+    示例中的时间、科室和排班号仅解释字段，操作时请从本次响应取值。
+    遇到 409 或确认请求超时，先读取当前状态。已挂号时展示原回执，仍待确认时才可重试同一确认。
+servers:
+  - url: http://127.0.0.1:8080
+    description: 本机 Spring Boot 后端
+security:
+  - SessionBearer: []
+tags:
+  - name: 会话
+  - name: 问询与选科
+  - name: 选择与确认挂号
+
+paths:
+  /api/v1/triage/sessions:
+    post:
+      tags: [会话]
+      operationId: startTriageSession
+      summary: 创建会话并获取模型的第一问
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            example: {}
+      responses:
+        '200':
+          description: 会话已创建，初始 revision 为 0。凭据只在本响应中返回。
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/Busy' }
+        '502': { $ref: '#/components/responses/ModelInvalid' }
+        '503': { $ref: '#/components/responses/ModelOffline' }
+        '504': { $ref: '#/components/responses/ModelTimeout' }
+
+  /api/v1/triage/state:
+    get:
+      tags: [会话]
+      operationId: getTriageState
+      summary: 查询当前会话，核对最新阶段和版本
+      description: 查询不发起模型推理。请求结果不明或多个页面发生冲突时，先读取此状态。
+      responses:
+        '200':
+          description: 当前会话状态
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/State' }
+              examples:
+                asking: { $ref: '#/components/examples/Asking' }
+                booked: { $ref: '#/components/examples/Booked' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/triage/messages:
+    post:
+      tags: [问询与选科]
+      operationId: sendTriageMessage
+      summary: 发送主诉、时长或伴随情况
+      description: 可逐轮回答，也可一次提供全部信息。进入 URGENT 后停止普通挂号。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MessageRequest' }
+            examples:
+              complete:
+                summary: 一次提供三项信息
+                value: { revision: 0, text: 咳嗽3天，没有其他不适 }
+              partial:
+                summary: 先提供主诉，等待追问
+                value: { revision: 0, text: 咳嗽 }
+      responses:
+        '200':
+          description: 继续问询 ASKING、推荐科室 RECOMMENDED 或中止流程 URGENT
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/State' }
+              examples:
+                recommended: { $ref: '#/components/examples/Recommended' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/ModelInvalid' }
+        '503': { $ref: '#/components/responses/ModelOffline' }
+        '504': { $ref: '#/components/responses/ModelTimeout' }
+
+  /api/v1/departments:
+    get:
+      tags: [问询与选科]
+      operationId: listActiveDepartments
+      summary: 公开查询启用科室
+      security: []
+      responses:
+        '200':
+          description: 科室目录
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Departments' }
+
+  /api/v1/triage/departments/select:
+    post:
+      tags: [问询与选科]
+      operationId: selectTriageDepartment
+      summary: 选择或更换科室，获取按模型偏好排列的可约号源
+      description: |
+        可在 RECOMMENDED、CHOOSING 或 PENDING 选科。重新选科会清空旧确认。
+        同一医生不同日期可有多个排班号。按返回顺序展示，空列表时不能选医生。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SelectDepartmentRequest' }
+            example: { revision: 1, departmentId: 1 }
+      responses:
+        '200':
+          description: 已选科室，进入 CHOOSING
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/State' }
+              examples:
+                choosing: { $ref: '#/components/examples/Choosing' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/ModelInvalid' }
+        '503': { $ref: '#/components/responses/ModelOffline' }
+        '504': { $ref: '#/components/responses/ModelTimeout' }
+
+  /api/v1/triage/slots/select:
+    post:
+      tags: [选择与确认挂号]
+      operationId: selectTriageSlot
+      summary: 选择排班并获取本轮确认编号
+      description: 此步不扣号。用户重新选择后必须用最新返回的确认编号。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SelectSlotRequest' }
+            example: { revision: 2, slotId: 12 }
+      responses:
+        '200':
+          description: 进入 PENDING，展示 selected 中的医生、日期、时段和费用供用户核对
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/State' }
+              examples:
+                pending: { $ref: '#/components/examples/Pending' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/triage/confirm:
+    post:
+      tags: [选择与确认挂号]
+      operationId: confirmTriageBooking
+      summary: 用户明确同意后确认挂号
+      description: |
+        使用 PENDING 状态返回的 confirmationId。全零 UUID 仅为格式占位，调用时必须替换。
+        仅服务端可发起并验证 book_appointment 工具调用。事务成功后返回回执。
+        使用同一确认信息重试时返回同一回执。响应丢失请先 GET /api/v1/triage/state。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ConfirmRequest' }
+            example:
+              revision: 3
+              confirmationId: '00000000-0000-0000-0000-000000000000'
+              confirmed: true
+      responses:
+        '200':
+          description: 已进入 BOOKED，以 receipt.number 为挂号流水号
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/State' }
+              examples:
+                booked: { $ref: '#/components/examples/Booked' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '502': { $ref: '#/components/responses/ModelInvalid' }
+        '503': { $ref: '#/components/responses/ModelOffline' }
+        '504': { $ref: '#/components/responses/ModelTimeout' }
+
+  /api/v1/triage/sessions/current:
+    delete:
+      tags: [会话]
+      operationId: endTriageSession
+      summary: 结束会话访问
+      description: 已完成的挂号不会撤销。客户端应丢弃当前凭据。
+      responses:
+        '204':
+          description: 会话已结束，无响应体
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+components:
+  securitySchemes:
+    SessionBearer:
+      type: http
+      scheme: bearer
+      description: |
+        使用创建会话返回的 token，放入 Authorization 请求头。空闲 30 分钟后重新创建会话。
+        仅在当前页面内存保存。请勿写入 URL、日志、持久存储、截图或共享集合。
+  schemas:
+    Revision:
+      type: integer
+      format: int32
+      minimum: 0
+      description: 当前版本，以最近一次响应为准，不能自行累加
+    PositiveId:
+      type: integer
+      format: int64
+      minimum: 1
+    MessageRequest:
+      type: object
+      required: [revision, text]
+      additionalProperties: false
+      properties:
+        revision: { $ref: '#/components/schemas/Revision' }
+        text:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: '\S'
+          description: 仅填写模拟症状，不能全为空白
+    SelectDepartmentRequest:
+      type: object
+      required: [revision, departmentId]
+      additionalProperties: false
+      properties:
+        revision: { $ref: '#/components/schemas/Revision' }
+        departmentId: { $ref: '#/components/schemas/PositiveId' }
+    SelectSlotRequest:
+      type: object
+      required: [revision, slotId]
+      additionalProperties: false
+      properties:
+        revision: { $ref: '#/components/schemas/Revision' }
+        slotId: { $ref: '#/components/schemas/PositiveId' }
+    ConfirmRequest:
+      type: object
+      required: [revision, confirmationId, confirmed]
+      additionalProperties: false
+      properties:
+        revision: { $ref: '#/components/schemas/Revision' }
+        confirmationId:
+          type: string
+          format: uuid
+          description: 本次选择排班后返回的确认编号
+        confirmed:
+          type: boolean
+          enum: [true]
+          description: 仅在用户已明确同意时提交
+    Session:
+      type: object
+      required: [token, state]
+      properties:
+        token:
+          type: string
+          pattern: '^[A-Za-z0-9_-]{43}$'
+          readOnly: true
+          description: 仅用于当前会话的 Bearer 凭据
+        state: { $ref: '#/components/schemas/State' }
+    Department:
+      type: object
+      required: [id, name]
+      properties:
+        id: { $ref: '#/components/schemas/PositiveId' }
+        name: { type: string, example: 内科 }
+    Departments:
+      type: array
+      items: { $ref: '#/components/schemas/Department' }
+      example:
+        - { id: 1, name: 内科 }
+        - { id: 2, name: 外科 }
+        - { id: 3, name: 皮肤科 }
+        - { id: 4, name: 耳鼻喉科 }
+        - { id: 5, name: 眼科 }
+        - { id: 6, name: 口腔科 }
+    Fee:
+      type: number
+      minimum: 0
+      description: 模拟挂号费，单位元，仅展示
+      example: 12.00
+    Period:
+      type: string
+      description: 北京时间的中文时段
+      example: 上午 08:30–10:00
+    Slot:
+      type: object
+      required: [id, departmentId, doctorName, title, specialty, date, period, remaining, fee]
+      properties:
+        id: { $ref: '#/components/schemas/PositiveId' }
+        departmentId: { $ref: '#/components/schemas/PositiveId' }
+        doctorName: { type: string, example: 模拟林沐 }
+        title: { type: string, example: 主治医师 }
+        specialty: { type: string, example: 呼吸与咳嗽 }
+        date: { type: string, format: date, example: '2026-12-19' }
+        period: { $ref: '#/components/schemas/Period' }
+        remaining: { type: integer, format: int32, minimum: 0, example: 8 }
+        fee: { $ref: '#/components/schemas/Fee' }
+    Receipt:
+      type: object
+      required: [number, slotId, doctorName, departmentName, date, period, fee]
+      properties:
+        number:
+          type: string
+          description: 挂号流水号
+          example: GH-00000000000000000000000000000000
+        slotId: { $ref: '#/components/schemas/PositiveId' }
+        doctorName: { type: string, example: 模拟林沐 }
+        departmentName: { type: string, example: 内科 }
+        date: { type: string, format: date, example: '2026-12-19' }
+        period: { $ref: '#/components/schemas/Period' }
+        fee: { $ref: '#/components/schemas/Fee' }
+    NullObject:
+      type: object
+      nullable: true
+      enum: [null]
+    State:
+      type: object
+      required: [revision, phase, question, symptom, duration, extra, recommended, department, departments, slots, selected, confirmationId, receipt]
+      properties:
+        revision: { $ref: '#/components/schemas/Revision' }
+        phase:
+          type: string
+          enum: [ASKING, RECOMMENDED, CHOOSING, PENDING, BOOKED, URGENT]
+          description: BOOKED 和 URGENT 是终态
+        question: { type: string, description: 当前问题或操作提示 }
+        symptom: { type: string, description: 主诉摘要，未知时为空字符串 }
+        duration: { type: string, description: 持续时长，未知时为空字符串 }
+        extra: { type: string, description: 伴随情况，未知时为空字符串 }
+        recommended:
+          description: 模型推荐科室
+          oneOf:
+            - { $ref: '#/components/schemas/Department' }
+            - { $ref: '#/components/schemas/NullObject' }
+        department:
+          description: 用户实际选择的科室
+          oneOf:
+            - { $ref: '#/components/schemas/Department' }
+            - { $ref: '#/components/schemas/NullObject' }
+        departments: { $ref: '#/components/schemas/Departments' }
+        slots:
+          type: array
+          items: { $ref: '#/components/schemas/Slot' }
+        selected:
+          description: 供用户核对的已选号源
+          oneOf:
+            - { $ref: '#/components/schemas/Slot' }
+            - { $ref: '#/components/schemas/NullObject' }
+        confirmationId:
+          type: string
+          format: uuid
+          nullable: true
+        receipt:
+          description: 仅成功挂号时有回执
+          oneOf:
+            - { $ref: '#/components/schemas/Receipt' }
+            - { $ref: '#/components/schemas/NullObject' }
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, description: 稳定错误码 }
+        message: { type: string, description: 可展示的提示 }
+
+  responses:
+    BadRequest:
+      description: 输入无效。核对必填字段、模拟症状和候选编号。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: BAD_INPUT, message: 请输入一至二百字的模拟情况 }
+    Unauthorized:
+      description: 凭据缺失、无效或会话已过期，请重新创建会话。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: SESSION_EXPIRED, message: 会话无效或已过期，请重新开始 }
+    Conflict:
+      description: |
+        版本、阶段、确认信息或号源发生冲突，先 GET /api/v1/triage/state。
+        号源失效时旧确认已清空，需重新选科刷新排班。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            stale:
+              value: { code: STALE_REVISION, message: 会话已变更，请刷新后重试 }
+            phase:
+              value: { code: INVALID_PHASE, message: 请按问询顺序操作 }
+            unavailable:
+              value: { code: SLOT_UNAVAILABLE, message: 当前号源已失效，请刷新排班 }
+            confirmation:
+              value: { code: BAD_CONFIRMATION, message: 确认信息无效，请重新核对号源 }
+            duplicate:
+              value: { code: BOOKING_CONFLICT, message: 本次会话或确认已用于其他挂号 }
+    Busy:
+      description: 当前会话数量达到上限，请稍后重试。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: BUSY, message: 当前会话较多，请稍后重试 }
+    ModelInvalid:
+      description: 模型输出越界、格式不符或工具调用无效。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: MODEL_INVALID, message: 模型返回内容无效，请重试。 }
+    ModelOffline:
+      description: 推理服务不可用，请检查本机模型。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: MODEL_OFFLINE, message: 本机分诊模型暂不可用，请检查服务后重试。 }
+    ModelTimeout:
+      description: 推理服务超时，请稍后重试。若处于确认环节，先读取当前会话。
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { code: MODEL_TIMEOUT, message: 本机分诊模型响应超时，请稍后重试。 }
+
+  examples:
+    Asking:
+      summary: 创建会话后的初始状态
+      value:
+        revision: 0
+        phase: ASKING
+        question: 您主要哪里不舒服？
+        symptom: ''
+        duration: ''
+        extra: ''
+        recommended: null
+        department: null
+        departments: []
+        slots: []
+        selected: null
+        confirmationId: null
+        receipt: null
+    Recommended:
+      summary: 已收集三项模拟信息
+      value:
+        revision: 1
+        phase: RECOMMENDED
+        question: 请确认建议的科室，也可以自主改选。
+        symptom: 咳嗽
+        duration: 3天
+        extra: 没有
+        recommended: { id: 1, name: 内科 }
+        department: null
+        departments: [{ id: 1, name: 内科 }, { id: 2, name: 外科 }, { id: 3, name: 皮肤科 }, { id: 4, name: 耳鼻喉科 }, { id: 5, name: 眼科 }, { id: 6, name: 口腔科 }]
+        slots: []
+        selected: null
+        confirmationId: null
+        receipt: null
+    Choosing:
+      summary: 选择内科后可约号源示例
+      value:
+        revision: 2
+        phase: CHOOSING
+        question: 请选择医生和出诊时间。
+        symptom: 咳嗽
+        duration: 3天
+        extra: 没有
+        recommended: { id: 1, name: 内科 }
+        department: { id: 1, name: 内科 }
+        departments: [{ id: 1, name: 内科 }, { id: 2, name: 外科 }, { id: 3, name: 皮肤科 }, { id: 4, name: 耳鼻喉科 }, { id: 5, name: 眼科 }, { id: 6, name: 口腔科 }]
+        slots:
+          - { id: 12, departmentId: 1, doctorName: 模拟林沐, title: 主治医师, specialty: 呼吸与咳嗽, date: '2026-12-19', period: '上午 08:30–10:00', remaining: 8, fee: 12.00 }
+        selected: null
+        confirmationId: null
+        receipt: null
+    Pending:
+      summary: 待核对号源，全零确认编号仅为占位
+      value:
+        revision: 3
+        phase: PENDING
+        question: 请核对预约信息。确认后才会提交模拟挂号。
+        symptom: 咳嗽
+        duration: 3天
+        extra: 没有
+        recommended: { id: 1, name: 内科 }
+        department: { id: 1, name: 内科 }
+        departments: [{ id: 1, name: 内科 }, { id: 2, name: 外科 }, { id: 3, name: 皮肤科 }, { id: 4, name: 耳鼻喉科 }, { id: 5, name: 眼科 }, { id: 6, name: 口腔科 }]
+        slots:
+          - { id: 12, departmentId: 1, doctorName: 模拟林沐, title: 主治医师, specialty: 呼吸与咳嗽, date: '2026-12-19', period: '上午 08:30–10:00', remaining: 8, fee: 12.00 }
+        selected: { id: 12, departmentId: 1, doctorName: 模拟林沐, title: 主治医师, specialty: 呼吸与咳嗽, date: '2026-12-19', period: '上午 08:30–10:00', remaining: 8, fee: 12.00 }
+        confirmationId: '00000000-0000-0000-0000-000000000000'
+        receipt: null
+    Booked:
+      summary: 已完成模拟挂号
+      value:
+        revision: 4
+        phase: BOOKED
+        question: 模拟挂号成功，请保存本次回执。
+        symptom: 咳嗽
+        duration: 3天
+        extra: 没有
+        recommended: { id: 1, name: 内科 }
+        department: { id: 1, name: 内科 }
+        departments: [{ id: 1, name: 内科 }, { id: 2, name: 外科 }, { id: 3, name: 皮肤科 }, { id: 4, name: 耳鼻喉科 }, { id: 5, name: 眼科 }, { id: 6, name: 口腔科 }]
+        slots:
+          - { id: 12, departmentId: 1, doctorName: 模拟林沐, title: 主治医师, specialty: 呼吸与咳嗽, date: '2026-12-19', period: '上午 08:30–10:00', remaining: 8, fee: 12.00 }
+        selected: { id: 12, departmentId: 1, doctorName: 模拟林沐, title: 主治医师, specialty: 呼吸与咳嗽, date: '2026-12-19', period: '上午 08:30–10:00', remaining: 8, fee: 12.00 }
+        confirmationId: '00000000-0000-0000-0000-000000000000'
+        receipt:
+          number: GH-00000000000000000000000000000000
+          slotId: 12
+          doctorName: 模拟林沐
+          departmentName: 内科
+          date: '2026-12-19'
+          period: 上午 08:30–10:00
+          fee: 12.00

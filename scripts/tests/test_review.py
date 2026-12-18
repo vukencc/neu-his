@@ -264,11 +264,29 @@ class PlanningTests(unittest.TestCase):
     def test_owner_and_scope(self):
         import re
         issues = json.loads(Path("docs/issues.json").read_text())
-        self.assertEqual([row["title"][1:4] for row in issues], [f"T{i:02}" for i in range(1, 16)])
-        self.assertEqual([sum(i["owner"] == f"D{n}" for i in issues) for n in range(1, 6)], [7, 2, 2, 2, 2])
-        rows = re.findall(r"^\| (\d\d) \| .+? \| (D\d) / (T\d\d) \| (P\d) \|", Path("docs/acceptance.md").read_text(), re.M)
-        self.assertEqual([int(r[0]) for r in rows], list(range(1, 33)))
-        self.assertEqual(sum(r[3] == "P0" for r in rows), 13)
-        for _, owner, ticket, priority in rows:
-            entry = issues[int(ticket[1:]) - 1]
-            self.assertEqual((owner, priority), (entry["owner"], entry["priority"]))
+        expected = [("D1", "T01"), ("D2", "T04"), ("D3", "T05"), ("D4", "T06"), ("D5", "T07")]
+        self.assertEqual([(row["owner"], row["title"][1:4]) for row in issues], expected)
+        self.assertTrue(all(row["priority"] == "P0" for row in issues))
+        team = Path("docs/team.md").read_text()
+        self.assertEqual(re.findall(r"^\| (D\d) \| \[(T\d\d)\]", team, re.M), expected)
+        acceptance = Path("docs/acceptance.md").read_text()
+        rows = re.findall(r"^\| (\d\d) \| (D\d) / (T\d\d) \|", acceptance, re.M)
+        self.assertEqual(rows, [(f"{i:02}", *row) for i, row in enumerate(expected[1:], 1)])
+        self.assertIn("D1 / T01", acceptance)
+
+    def test_starter_prompts_match_active_features(self):
+        import re
+        prompts = Path("docs/start-prompts.md").read_text()
+        issues = json.loads(Path("docs/issues.json").read_text())
+        blocks = re.findall(r"```text\n(.+?)\n```", prompts, re.S)
+        self.assertEqual(len(blocks), 4)
+        api = Path("docs/api.md").read_text()
+        for issue, block in zip(issues[1:], blocks):
+            self.assertIn(issue["owner"], block)
+            self.assertIn(issue["title"][1:4], block)
+            folder = re.search(r"frontend/src/features/\w+/", issue["body"])[0]
+            self.assertIn(folder, block)
+            endpoints = re.findall(r"(?:POST|GET) /[a-z/]+", block)
+            self.assertTrue(endpoints)
+            for endpoint in endpoints:
+                self.assertIn(endpoint, api)

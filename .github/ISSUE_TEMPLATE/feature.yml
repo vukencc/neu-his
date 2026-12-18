@@ -1,11 +1,11 @@
 name: 功能任务
-description: 说明负责岗位、依赖和验收标准
+description: 说明分工模块、依赖和验收标准
 body:
   - type: textarea
     id: scope
     attributes:
       label: 业务场景及范围
-      description: 填写开发者代号、功能编号、上下游依赖
+      description: 填写开发者代号、导诊步骤、上下游依赖
     validations:
       required: true
   - type: textarea
