@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from urllib.parse import quote
 
 CONTEXT = "codex/review"
 CHECKS = {"backend", "frontend", "policy"}
@@ -101,12 +102,31 @@ def pr_runs(root, number, sha):
                   key=lambda r: r["run_number"], reverse=True)
 
 
+def owner_pushes(root, head, owner):
+    # Git metadata cannot prove who pushed a commit. Walk authenticated branch activity
+    # from this exact head back to creation. A missing link requires independent review.
+    ref = "refs/heads/" + head["ref"]
+    history = api(f"{root}/activity?ref={quote(ref, safe='')}&direction=desc&per_page=100")
+    expected = head["sha"]
+    for event in history:
+        if (event.get("ref") != ref or event.get("after") != expected
+                or (event.get("actor") or {}).get("login") != owner):
+            return False
+        if event.get("activity_type") == "branch_creation":
+            return event.get("before") == "0" * 40
+        if event.get("activity_type") != "push" or not event.get("before"):
+            return False
+        expected = event["before"]
+    return False
+
+
 def owner_submission(pr, repo, number):
-    # Commit metadata alone does not authenticate a push. Check the GitHub event actor too.
     owner = repo.split("/")[0]
     if pr["user"]["login"] != owner or not 0 < pr.get("commits", 0) <= 100:
         return False
     root = "repos/" + repo
+    if not owner_pushes(root, pr["head"], owner):
+        return False
     runs = pr_runs(root, number, pr["head"]["sha"])
     if not runs or len(runs) >= 100 or any((r.get("actor") or {}).get("login") != owner for r in runs):
         return False

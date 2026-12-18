@@ -16,10 +16,12 @@ class GateTests(unittest.TestCase):
     def setUp(self):
         self.pr = dict(state="open", draft=False, labels=[], changed_files=1, user={"login": "dev"},
                        mergeable=True, mergeable_state="clean", requested_reviewers=[], requested_teams=[],
-                       head={"sha": self.sha, "repo": {"full_name": self.repo}},
+                       head={"sha": self.sha, "ref": "codex/policy", "repo": {"full_name": self.repo}},
                        base={"sha": "b" * 40, "ref": "main"})
         self.files = [dict(filename="frontend/src/App.vue", status="modified", changes=2,
                            additions=1, deletions=1, patch="@@ -1 +1 @@\n-a\n+b")]
+        self.history = [dict(activity_type="branch_creation", ref="refs/heads/codex/policy",
+                             actor={"login": self.owner}, before="0" * 40, after=self.sha)]
         self.commits = [dict(sha=self.sha, author={"login": self.owner}, committer={"login": self.owner})]
         self.run = dict(id=5, run_number=6, actor={"login": self.owner}, head_sha=self.sha, event="pull_request", path=".github/workflows/ci.yml",
                         conclusion="success", pull_requests=[{"number": 1}])
@@ -45,7 +47,7 @@ class GateTests(unittest.TestCase):
         if name == "1":
             self.reads += 1
             return self.pr if self.reads == 1 else self.fresh
-        return {"reviews": self.reviews, "files": self.files, "runs": {"workflow_runs": self.runs},
+        return {"activity": self.history, "reviews": self.reviews, "files": self.files, "runs": {"workflow_runs": self.runs},
                 "commits": self.commits, "jobs": {"jobs": self.jobs}, "statuses": [], "protection": self.protection}[name]
 
     def gate(self, verdict="pass", apply=True):
@@ -189,6 +191,24 @@ class GateTests(unittest.TestCase):
                 self.assert_held()
         self.files[0]["previous_filename"] = "backend/pom.xml"
         self.assert_held()
+
+    def test_earlier_push_by_other_account_cannot_hide_behind_owner_head(self):
+        self.files[0]["filename"] = "scripts/review.py"
+        self.pr.update(user={"login": self.owner}, commits=3)
+        first, middle = "1" * 40, "2" * 40
+        self.commits[:0] = [dict(self.commits[0], sha=sha) for sha in (first, middle)]
+        created = dict(self.history[0], after=first)
+        change = dict(created, activity_type="push", before=first, after=middle, actor={"login": "dev"})
+        latest = dict(created, activity_type="push", before=middle, after=self.sha)
+        self.history = [latest, change, created]
+        self.assertEqual(self.gate(), "pending")
+        change["actor"] = {"login": self.owner}
+        self.assertEqual(self.gate(), "merged 1234")
+        for invalid in [[], [latest], [latest, created], [dict(latest, after="stale"), change, created],
+                        [latest, dict(change, activity_type="force_push"), created],
+                        [latest, change, dict(created, ref="refs/heads/other")]]:
+            self.history = invalid
+            self.assertEqual(self.gate(), "pending")
 
     def test_only_reads_retry_transient_network_failures(self):
         failure = subprocess.CalledProcessError(1, "gh", stderr="EOF")
