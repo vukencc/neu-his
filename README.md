@@ -1,63 +1,29 @@
-# 云诊 HIS
+# 云诊 · AI 导诊与模拟挂号
 
-[![CI](https://github.com/vukencc/neu-his/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vukencc/neu-his/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-MIT-00776E)](LICENSE)
+患者描述不适，模型追问关键信息，协助选择科室。服务端查询真实可用的教学排班，模型按症状与专长排列候选。用户核对医生、日期、时段与挂号费，明确确认后通过 Tool Calling 完成一次模拟挂号。
 
-五人协作的门诊教学工程。用同一次模拟挂号串起接诊、检查、缴费、结果回传和发药。本项目仅使用虚构数据，不用于实际诊疗。
-
-[认领任务](https://github.com/vukencc/neu-his/issues) · [五人分工](docs/team.md) · [联调接口](docs/api.md) · [需求与权限](docs/requirements.md) · [32 项验收矩阵](docs/acceptance.md) · [如何提交 PR](CONTRIBUTING.md) · [自动评审](docs/automation.md)
-
-## 当前可运行的部分
-
-- 浏览器中切换 6 个院内岗位，展开 32 个功能入口，查看其中 13 项主线任务。未实现的业务显示“待开发”。
-- Vue 3 工作台通过 Vite 代理请求 Spring Boot，MyBatis 从数据库读取有效科室。支持搜索、刷新与失败重试。
-- 默认使用 H2 内存库，支持 MySQL 与 Redis 联调。Spring Security 仅放行科室目录和健康检查。处方状态示例及访问限制有回归测试。
-
-登录与 JWT、业务表单、费用事务、AI 草稿和压力测试按工单推进。菜单切换仅用于预览，不代表取得了相应业务权限。
-
-## 本地启动
-
-需要 JDK 17、Maven 3.6.3+、Node.js 24、npm 和 Python 3.9+。从项目根目录打开两个终端。
-
-**终端一 · 后端**
-
-```sh
-cd backend
-mvn -B verify
-java -jar target/his-service.jar
-```
-
-**终端二 · 前端**
-
-```sh
-cd frontend
-npm ci
-npm run dev
-```
-
-访问 <http://127.0.0.1:5173/>。科室目录应显示内科、外科和检验科。另开终端在根目录执行 `python3 backend/scripts/smoke.py`，核对运行中的服务和访问限制。重启默认后端会重建演示数据。
-
-| 目录 | 内容 |
-| --- | --- |
-| [backend/](backend/README.md) | Spring Boot、Spring Security、MyBatis、SQL、可选 Redis 及 MySQL 配置 |
-| [frontend/](frontend/README.md) | Vue 3、TypeScript、Element Plus、Axios、Vitest |
-| [docs/](docs/team.md) | 工单、分工、联调依赖、验收与交付 |
-| [scripts/](scripts/) | 工单创建、审查与合并规则、离线自动化测试 |
+[组员开工提示词](docs/start-prompts.md) · [分工](docs/team.md) · [需求流程](docs/requirements.md) · [接口规范](docs/api.md) · [验收](docs/acceptance.md) · [工单](https://github.com/vukencc/neu-his/issues)
 
 ## 从哪里开始
 
-D2 至 D5 可直接复制自己的 [Agent 开工提示词](docs/start-prompts.md)。每段都包含工单、开发范围、页面入口和验证步骤。
-
-| 开发者 | 主责 | 第一张任务 |
+| 成员 | 负责范围 | 工单 |
 | --- | --- | --- |
-| D1 | 架构与数据模型、身份安全、事务、AI、性能和发布 | [T01](https://github.com/vukencc/neu-his/issues/1) 契约与权限矩阵 |
-| D2 | 挂号收费窗口 | [T04](https://github.com/vukencc/neu-his/issues/4) 挂号及两次结算 |
-| D3 | 门诊病历与确诊界面 | [T05](https://github.com/vukencc/neu-his/issues/5) 接诊到确诊 |
-| D4 | 检查流程与医技组件 | [T06](https://github.com/vukencc/neu-his/issues/6) 申请、执行和报告 |
-| D5 | 处方明细与药房界面 | [T07](https://github.com/vukencc/neu-his/issues/7) 处方及发药 |
+| D1 | 会话、模型、排班、挂号事务和联调基座 | [T01](https://github.com/vukencc/neu-his/issues/1) |
+| D2 | 问询和信息采集 | [T04](https://github.com/vukencc/neu-his/issues/4) |
+| D3 | 科室建议与自主改选 | [T05](https://github.com/vukencc/neu-his/issues/5) |
+| D4 | 出诊医生与班次选择 | [T06](https://github.com/vukencc/neu-his/issues/6) |
+| D5 | 挂号确认、异常恢复与回执 | [T07](https://github.com/vukencc/neu-his/issues/7) |
 
-[第一次联调与提交流程](docs/first-pr.md) 提供从选任务到确认合并的完整示例。
+开发与验收只看这四步。合入代码前，先在 [导诊集成分支](https://github.com/vukencc/neu-his/tree/codex/ai-triage) 联调。各人保留独立任务分支，按[贡献指南](CONTRIBUTING.md)提 PR。
 
-主分支采用 PR 和 squash 合并。将工作保留为草稿，准备好接受自动评审时再转为 Ready。贡献前请阅读 [安全约定](SECURITY.md)。
+## 本地启动
 
-业务场景参考[东软云医院课程案例](https://www.yuque.com/neuedu/campus/odwkgm)。本仓库的原创代码和文档采用 [MIT 许可](LICENSE)。课程原件、外部素材及第三方库的权利归各自权利人。
+需要 Java 17、Maven、Node.js 24、npm 和 Python 3。后端默认使用 H2 教学库。导诊需要能返回原生 tool_calls 的本机模型，服务地址为 `127.0.0.1:18089`，具体步骤随集成版提供。
+
+```sh
+(cd backend && mvn -B verify && java -Dserver.address=127.0.0.1 -jar target/his-service.jar)
+```
+
+另开一个终端执行 `cd frontend && npm ci && npm run dev`，访问 <http://127.0.0.1:5173/>。模型连接失败时检查服务状态，禁止将模拟成功当成已挂号。
+
+仅供教学。医生、排班和预约均为虚构数据，不连接医院。请勿输入真实个人信息。AI 仅提供就诊科室参考，不能作出诊断或代替急救。遵循[隐私规范](SECURITY.md)。
