@@ -200,6 +200,28 @@ class TriageApiTest {
     }
 
     @Test
+    void denialOfOneSymptomDoesNotEndTheInterviewOrAnswerForAllOthers() throws Exception {
+        for (var denial : List.of("没有胸痛", "无胸口疼", "否认呼吸困难", "不伴有胸痛", "未出现抽搐",
+                "没有胸痛，也没有呼吸困难")) {
+            var key = start();
+            var next = send(key, 0, "咳嗽3天，" + denial);
+            phase(next, "ASKING", 1);
+            assertThat(next.path("extra").asText()).isEmpty();
+            phase(send(key, 1, "没有"), "RECOMMENDED", 2);
+        }
+    }
+
+    @Test
+    void negationCannotHideAnotherUrgentMention() throws Exception {
+        for (var text : List.of("没有胸痛但呼吸困难", "胸痛，无抽搐", "昨天没有胸痛，今天胸痛",
+                "不是没有胸痛", "不能否认胸痛")) {
+            phase(send(start(), 0, text), "URGENT", 1);
+        }
+        verify(model, never()).recommend(anyString(), anyString(), anyString());
+        assertThat(bookings()).isZero();
+    }
+
+    @Test
     void privateTextNeverEntersModelAndUrgentStopsBooking() throws Exception {
         var key = start();
         error(postBody(key, "/messages", Map.of("revision", 0, "text", "我叫模拟甲，咳嗽3天"), 400), "PRIVATE_INPUT");

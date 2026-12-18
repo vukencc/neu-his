@@ -9,7 +9,9 @@ import static java.util.Map.entry;
 
 record Interview(String symptom, String duration, String extra) {
     static final Interview EMPTY = new Interview("","","");
-    private static final Pattern URGENT = Pattern.compile("胸痛|胸口(疼|痛)|呼吸困难|喘不上气|昏迷|抽搐|意识丧失|失去意识|大出血");
+    private static final Pattern URGENT = Pattern.compile(
+            "(?<denied>(?<!有|不|非|不是|无法|不能)(?:没有|没|无|不伴有?|否认|未见|未出现)(?:出现|发生|过)?)?"
+            + "(?:胸痛|胸口[疼痛]|呼吸困难|喘不上气|昏迷|抽搐|意识丧失|失去意识|大出血)");
     private static final Pattern PRIVATE = Pattern.compile("@|(?:[0-9][ -]*){7}|身份证|手机号|我叫|姓名|住址|电话");
     private static final Pattern TIME = Pattern.compile(
             "(?<![0-9])(?:[1-9][0-9]{0,2}|[半一二两三四五六七八九十百]{1,4})个?(?:分钟|小时|天|日|周|星期|月|年)|今天|昨天");
@@ -31,7 +33,14 @@ record Interview(String symptom, String duration, String extra) {
             throw new TriageProblem(400,"BAD_INPUT","请输入一至二百字的模拟情况");
         return Normalizer.normalize(text, Normalizer.Form.NFKC).replaceAll("[\\s\\p{Z}]+","");
     }
-    static boolean urgent(String s) { return URGENT.matcher(s).find(); }
+    static boolean urgent(String s) {
+        // 只忽略紧跟明确否定词的这一项，继续核对同一句中其余提示词。
+        var matches = URGENT.matcher(s);
+        while (matches.find()) {
+            if (matches.group("denied") == null) return true;
+        }
+        return false;
+    }
 
     Interview answer(String line) {
         if (PRIVATE.matcher(line).find()) throw new TriageProblem(400,"PRIVATE_INPUT","请勿输入个人信息");
