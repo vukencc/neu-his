@@ -64,25 +64,43 @@ AI 导诊使用虚构科室、医生和排班。用户选定科室、医生和�
 | 确认信息与锁定的实时排班不符，或班次不存在、跨科室、停诊、已开始、超过后天或余号为零 | `409 SLOT_UNAVAILABLE` |
 | 排班仍可用，但会话或确认编号已经关联其他挂号 | `409 BOOKING_CONFLICT` |
 
-## 初始化与重置
+## MySQL 初始化
 
-**H2 内存演示**下，停止服务进程再重新启动，内存库会恢复到初始状态。刷新页面不会重置数据库余号。仅需复测排班逻辑时，在项目根目录执行下列命令。
+日常运行默认连接本机 MySQL 8.4 的 `neu_his`。各开发机使用各自的数据库。使用已有的四表库时先备份，核对表结构和运行账号权限，只需配置[后端连接](../backend/README.md#数据库连接)。不要重复导入，也不要让会清表的测试连接日常库。
+
+首次部署时，在仓库根目录执行以下命令。使用有建库及授权权限的本机管理员登录，默认存储引擎为 InnoDB。
 
 ```sh
 cd backend
-mvn -B -Dtest=ScheduleServiceTest test
+mysql --default-character-set=utf8mb4 -u root -p
 ```
 
-**MySQL 8 演示**使用专门创建的本机空库，字符集为 `utf8mb4`，存储引擎为 InnoDB。先将 `DB_NAME`、`DB_PORT` 和 `DB_USERNAME` 设置为该空库的名称、本机端口和初始化账号。以下命令在 `backend/` 中运行，按终端提示输入口令。
+只在新库执行以下脚本。如建库、建表或导入报错，先停止并检查库名和已有数据。两条 `SOURCE` 是 MySQL 客户端命令，每行单独执行。
 
-```sh
-mysql --protocol=TCP -h 127.0.0.1 -P "${DB_PORT:?}" -u "${DB_USERNAME:?}" -p --default-character-set=utf8mb4 "${DB_NAME:?}" < src/main/resources/db/schema.sql
-mysql --protocol=TCP -h 127.0.0.1 -P "${DB_PORT:?}" -u "${DB_USERNAME:?}" -p --default-character-set=utf8mb4 "${DB_NAME:?}" < src/main/resources/db/data.sql
+```sql
+CREATE DATABASE neu_his CHARACTER SET utf8mb4;
+USE neu_his;
+SET SESSION time_zone = '+08:00';
+SOURCE src/main/resources/db/schema.sql
+SOURCE src/main/resources/db/data.sql
 ```
 
-重启服务不会清空 MySQL。需恢复初始名额时，停止演示服务，另建专用空库，按上述顺序导入两份脚本，再将服务数据库连接切换到新库。避免在已有数据的库中重复导入。运行时需支持读取四表、锁定科室和排班、插入及更新排班、插入挂号。测试代码会在每个用例前清理四张表并重新装载样例数据，只能针对隔离测试库运行。
+首次创建运行账号时妥善保存 MySQL 返回的随机口令，供后端的 `DB_PASSWORD` 使用。不要把管理员口令、运行口令或包含口令的终端输出提交到仓库。
 
-导入后可在服务首次访问之前执行以下只读检查。预期 1 至 6 各返回 3 位医生、9 班、72 个名额，99 返回三个零，回执总数为 0。
+```sql
+CREATE USER 'neu_his'@'127.0.0.1' IDENTIFIED BY RANDOM PASSWORD;
+GRANT SELECT, LOCK TABLES ON `neu\_his`.* TO 'neu_his'@'127.0.0.1';
+GRANT INSERT, UPDATE ON neu_his.triage_slot TO 'neu_his'@'127.0.0.1';
+GRANT INSERT ON neu_his.triage_booking TO 'neu_his'@'127.0.0.1';
+```
+
+以上使用 MySQL 8.4 默认的 `partial_revokes=OFF`，库级授权转义下划线。如果开启该选项，库名直接写作 `neu_his`。锁定科室和班次需要锁定读权限。运行账号无需建表、删表或删除业务记录。用运行账号连接时指定 `-h 127.0.0.1`。
+
+每次应用启动只执行[只读检查](../backend/src/main/resources/db/verify.sql)，检查四表、关键列和锁定读权限。连接失败或缺表时启动失败。挂号写权限需要通过实际确认验证。Maven 测试使用独立 H2 内存库，从仓库根目录执行 `cd backend && mvn -B verify` 即可，不依赖 MySQL。
+
+## 重启验收
+
+在独立验收库首次启动前执行以下只读检查。预期科室 1 至 6 各有 3 位医生、9 班、72 个名额，科室 99 返回三个零，回执总数为 0。
 
 ```sql
 SELECT p.id, p.dept_name, COUNT(DISTINCT d.id) AS doctors,
@@ -95,7 +113,20 @@ ORDER BY p.id;
 SELECT COUNT(*) AS bookings FROM triage_booking;
 ```
 
-## 验收记录
+1. 按[后端指南](../backend/README.md#本机演示)启动模型和服务。执行 `python3 scripts/triage_smoke.py` 或在页面完成一次挂号，记录回执号和扣号前后余号。重复确认只返回同一张回执。
+2. 用以下只读查询核对回执和关联班次。停止后端，重启 MySQL，再用原库启动后端并重查。验收期间避免其他人同时修改该班次。
+3. 回执快照和该班次余号应保持一致。旧会话应返回 401。用新会话查同一科室，仍可约的班次应反映最新余号，满号班次应消失。跨日时可能补建新排班，应按原班次 ID 比对。
+
+```sql
+SELECT b.receipt_no, b.slot_id, b.department_name, b.doctor_name,
+       b.slot_date, b.slot_period, b.fee, s.remaining
+FROM triage_booking b JOIN triage_slot s ON s.id = b.slot_id
+ORDER BY b.receipt_no;
+```
+
+查看[本轮四步联调与重启结果](verification.md)。如需恢复初始名额，另建独立验收库并调整后端连接，保留原库及其历史回执。
+
+## 早期排班专项验收记录
 
 2026 年 12 月 18 日在独立开发副本执行以下检查。覆盖范围为 SQL、排班服务、MyBatis 和数据库事务，不包含大模型或浏览器端交互。
 

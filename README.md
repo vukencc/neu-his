@@ -14,11 +14,15 @@
 | D4 | 出诊医生与班次选择 | [T06](https://github.com/vukencc/neu-his/issues/6) |
 | D5 | 挂号确认、异常恢复与回执 | [T07](https://github.com/vukencc/neu-his/issues/7) |
 
-开发与验收只看这四步。合入代码前，先在 [导诊集成分支](https://github.com/vukencc/neu-his/tree/codex/ai-triage) 联调。各人保留独立任务分支，按[贡献指南](CONTRIBUTING.md)提 PR。
+开发与验收只看这四步。从最新 main 创建任务分支并联调。各人保留独立任务分支，按[贡献指南](CONTRIBUTING.md)提 PR。
 
 ## 本地启动
 
-需要 Java 17、Maven、Node.js 24、npm 和 Python 3。后端默认使用 H2 教学库。导诊需要能返回原生 tool_calls 的本机模型，服务地址为 `127.0.0.1:18089`，请先按[模型启动说明](docs/model.md)完成配置。
+准备 Java 17、Maven、Node.js 24、npm、Python 3 和 MySQL 8.4。日常运行使用 MySQL，H2 只用于 Maven 测试。挂号记录和余号在重启后保留，导诊会话随服务进程结束而失效。
+
+1. 首次部署按[数据库初始化步骤](docs/schedule.md#mysql-初始化)准备专用库和运行账号，已有同结构的库不要重复导入。
+2. 按[后端配置](backend/README.md#数据库连接)在启动后端的终端设置 `DB_PASSWORD`。默认访问 `127.0.0.1:3306/neu_his`，账号为 `neu_his`。
+3. 按[模型启动说明](docs/model.md)启动支持原生工具调用的本机模型，默认端口为 18089。在仓库根目录执行以下命令。
 
 ```sh
 (cd backend && mvn -B verify && java -Dserver.address=127.0.0.1 -jar target/his-service.jar)

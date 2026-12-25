@@ -79,17 +79,15 @@ jobs:
           cache: maven
           cache-dependency-path: backend/pom.xml
       - run: mvn -B --no-transfer-progress verify
-      - name: Start the default JAR and check HTTP responses
+      - name: Check that H2 stays out of the runtime JAR
         run: |
-          set -euo pipefail
-          java -jar target/his-service.jar > "$RUNNER_TEMP/default.log" 2>&1 &
-          pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
-          python3 scripts/smoke.py || { cat "$RUNNER_TEMP/default.log"; exit 1; }
-      - name: Test JAR with disposable MySQL and Redis
+          jar tf target/his-service.jar > "$RUNNER_TEMP/jar.list"
+          if grep -E '^BOOT-INF/lib/h2-.*\.jar$' "$RUNNER_TEMP/jar.list"; then
+            echo 'H2 must be test-only'
+            exit 1
+          fi
+      - name: Check default MySQL startup and restart with Redis
         env:
-          SERVER_PORT: 8081
-          SPRING_PROFILES_ACTIVE: mysql,redis
           DB_URL: 'jdbc:mysql://127.0.0.1:3306/his_ci?allowPublicKeyRetrieval=true&sslMode=DISABLED'
           DB_USERNAME: his_ci
           DB_PASSWORD: ci-only
@@ -97,13 +95,41 @@ jobs:
           MYSQL_ID: ${{ job.services.mysql.id }}
         run: |
           set -euo pipefail
+          mysql_ci() {
+            docker exec -i -e MYSQL_PWD="$DB_PASSWORD" "$MYSQL_ID" \
+              mysql --default-character-set=utf8mb4 -N -B -u"$DB_USERNAME" "$@" his_ci
+          }
+          start_and_check() {
+            java -jar target/his-service.jar > "$RUNNER_TEMP/server.log" 2>&1 &
+            pid=$!
+            trap 'kill "$pid" 2>/dev/null || true' EXIT
+            python3 scripts/smoke.py || { cat "$RUNNER_TEMP/server.log"; exit 1; }
+          }
+
+          # 未初始化时应明确失败，禁止悄悄切换内存库或自动装入演示数据。
+          if timeout 45s java -jar target/his-service.jar --server.port=0 > "$RUNNER_TEMP/empty.log" 2>&1; then
+            echo "Unexpected startup with an empty database"
+            exit 1
+          else
+            test "$?" -eq 1
+            grep -q 'verify.sql' "$RUNNER_TEMP/empty.log"
+          fi
+
+          # 只在空库导入一次。默认进程应立即读到临时停用的科室。
           for file in schema data; do
-            docker exec -i "$MYSQL_ID" mysql --default-character-set=utf8mb4 -uhis_ci -pci-only his_ci < "src/main/resources/db/$file.sql"
+            mysql_ci < "src/main/resources/db/$file.sql"
           done
-          java -jar target/his-service.jar > "$RUNNER_TEMP/server.log" 2>&1 &
-          pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
-          python3 scripts/smoke.py || { cat "$RUNNER_TEMP/server.log"; exit 1; }
+          start_and_check
+          mysql_ci -e 'UPDATE department SET delmark = 0 WHERE id = 1'
+          curl -fsS http://127.0.0.1:8080/api/v1/departments | jq -e 'map(.id) == [2,3,4,5,6]'
+          mysql_ci -e 'UPDATE department SET delmark = 1 WHERE id = 1'
+
+          # 确认实际修改了一行，再检查第二个进程启动后余号未被重置。
+          test "$(mysql_ci -e 'UPDATE triage_slot SET remaining = 1 WHERE id = 1 AND remaining > 1; SELECT ROW_COUNT()')" = 1
+          kill "$pid"
+          wait "$pid" || test "$?" = 143
+          SERVER_PORT=8081 SPRING_PROFILES_ACTIVE=redis start_and_check
+          test "$(mysql_ci -e 'SELECT remaining FROM triage_slot WHERE id = 1')" = 1
       - name: Cache lifetime (advisory)
         continue-on-error: true
         env:

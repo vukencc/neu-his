@@ -1,19 +1,36 @@
 # AI 导诊服务
 
-Java 17、Spring Boot 3.5、MyBatis。默认在 H2 内存库运行，课程演示仅使用虚构输入。所有命令从 `backend/` 执行。
+Java 17、Spring Boot 3.5、MyBatis。默认使用 MySQL 8.4。以下命令从 `backend/` 执行，所有诊疗信息均为虚构教学样例。
+
+## 数据库连接
+
+先按[初始化步骤](../docs/schedule.md#mysql-初始化)建库或连接已有的同结构数据库。日常启动只运行[只读检查](src/main/resources/db/verify.sql)，不会创建表、重导种子数据或重置余号。数据库未就绪时，先查连接、口令、库名和表权限。
+
+| 环境变量 | 默认值 | 用途 |
+| --- | --- | --- |
+| `DB_URL` | `jdbc:mysql://127.0.0.1:3306/neu_his` | MySQL JDBC 地址，本机以外的部署请配置可信 TLS 连接 |
+| `DB_USERNAME` | `neu_his` | 运行账号，权限见数据字典 |
+| `DB_PASSWORD` | 无 | 运行账号口令，仅在后端进程提供 |
+
+可通过 IDE 运行配置或本机私有配置文件提供凭据。下面的 Bash 示例在子进程内读取口令，终端不回显输入，也不会将口令写入命令历史。
 
 ## 本机演示
 
-1. 先按照[模型说明](../docs/model.md)启动本机推理服务。它需要支持 JSON Schema 和原生 `tool_calls`，默认只监听 `127.0.0.1:18089`。
-2. 用以下命令构建并启动后端。
+1. 按照[模型说明](../docs/model.md)启动支持 JSON Schema 和原生 `tool_calls` 的本机推理服务，默认监听 `127.0.0.1:18089`。
+2. 构建后启动服务。已通过环境变量提供口令时，可直接运行代码块中的 `java` 命令。
 
-```sh
+```bash
 mvn -B verify
-java -Dserver.address=127.0.0.1 -jar target/his-service.jar
+(
+  read -r -s -p "MySQL password: " DB_PASSWORD
+  echo
+  export DB_PASSWORD
+  java -Dserver.address=127.0.0.1 -jar target/his-service.jar
+)
 ```
 
 3. 另开终端，进入 `backend/`，执行 `python3 scripts/smoke.py` 验证服务启动、公开目录及默认访问限制。接着按[前端指南](../frontend/README.md)启动页面。
-4. 如需在独立教学库中检查模型、确认和扣号，运行 `python3 scripts/triage_smoke.py`。脚本实际创建一条模拟预约，占用一个教学名额。运行期间请避免其他人并发操作同一号源。要重置内存库，停止后重启后端。
+4. 如需在独立教学库中检查模型、确认和扣号，运行 `python3 scripts/triage_smoke.py`。脚本实际创建一条模拟预约，占用一个教学名额。运行期间请避免其他人并发操作同一号源。该记录会持久保存，验收建议使用单独的库。
 
 默认端口为 8080。若设了 `SERVER_PORT`，请为验证脚本设置相同值并同步前端代理。健康接口 `GET /actuator/health` 检查基础服务，是否能发起问询以 `POST /api/v1/triage/sessions` 实际结果为准。模型离线不会返回假推荐或假回执。
 
@@ -30,11 +47,11 @@ java -Dserver.address=127.0.0.1 -jar target/his-service.jar
 
 按[接口契约](../docs/api.md)或 [OpenAPI](../docs/openapi.yaml)联调。会话仅在当前页面有效。提交响应丢失时保留页面，先查状态再决定是否重试。删除会话只结束访问，已完成的预约仍在当前数据库。
 
-## 可选数据库配置
+## 运行与测试隔离
 
-需要 MySQL 8 时，先按[数据字典和初始化步骤](../docs/schedule.md)准备专用空库。进程环境中设置 `DB_URL`、`DB_USERNAME`、`DB_PASSWORD`，执行 `java -Dserver.address=127.0.0.1 -jar target/his-service.jar --spring.profiles.active=mysql`。此配置不会自动导入数据。
+正常启动无需指定 profile，原有 `mysql` 和 `mysql,redis` 启动方式可继续使用。额外启用 `redis` 时仅缓存公开科室目录，缓存有效期 300 秒。会话、问询、排班和挂号不存入 Redis。
 
-已有 Redis 环境可额外启用 `mysql,redis`。只缓存公开科室目录，默认连接本机 6379，缓存有效期 300 秒。会话、症状、排班余量与确认结果均不进入 Redis。本地演示无需安装 MySQL 或 Redis。
+H2 依赖只在测试类路径上。[测试配置](src/test/resources/application-test.yml)加载共享的建表和种子脚本，各测试类分别指定独立的内存库。直接运行 `mvn -B verify` 无需启动 MySQL。不要把清表的测试用例指向运行库。应用 JAR 不包含 H2 驱动和测试配置。
 
 ## 复测
 
