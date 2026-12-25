@@ -22,11 +22,12 @@ function periodKind(period: string): 'am' | 'pm' | 'other' {
   return 'other'
 }
 
+// Codex 补充：日期、午别、统计和空态共用同一份有余号的排班。
 function isValidSlot(slot: Slot) {
   return Number.isSafeInteger(slot.id) && slot.id > 0
     && !!slot.doctorName && !!slot.period
     && Number.isFinite(slot.fee) && slot.fee >= 0
-    && Number.isSafeInteger(slot.remaining) && slot.remaining >= 0
+    && Number.isSafeInteger(slot.remaining) && slot.remaining > 0
     && slot.departmentId === props.state.department?.id
 }
 
@@ -195,7 +196,7 @@ const statusBadge = computed(() => {
         </button>
       </div>
       <ul class="slot-list" aria-label="可预约排班列表">
-        <li v-for="slot in options" :key="slot.id" class="doctor" :class="{ 'is-full': slot.remaining < 1 }">
+        <li v-for="slot in options" :key="slot.id" class="doctor">
           <span class="portrait"><UserFilled /></span>
           <div class="person">
             <strong>{{ slot.doctorName }}</strong> <small>{{ slot.title }}</small>
@@ -204,7 +205,7 @@ const statusBadge = computed(() => {
           </div>
           <div class="shift">
             <strong>{{ slot.period }}</strong>
-            <p>¥{{ slot.fee.toFixed(2) }}<small :class="slot.remaining > 0 ? 'quota' : 'sold-out'">{{ slot.remaining > 0 ? '余 ' + slot.remaining + ' 号' : '已约满' }}</small></p>
+            <p>¥{{ slot.fee.toFixed(2) }}<small class="quota">余 {{ slot.remaining }} 号</small></p>
           </div>
           <button type="button" class="secondary" :disabled="disabled || slot.remaining < 1"
             :aria-label="`选择${slot.doctorName}${slot.period}（${slot.date}）`" @click="choose(slot.id)">选择</button>
@@ -362,9 +363,6 @@ const statusBadge = computed(() => {
   margin-top: 4px;
   font-size: 13px;
   color: #5b7191;
-}
-.is-full .sold-out {
-  color: #973715;
 }
 @media (max-width: 640px) {
   .schedule-nav {

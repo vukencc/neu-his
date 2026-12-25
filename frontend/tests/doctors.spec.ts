@@ -210,16 +210,15 @@ describe('T06 出诊医生与排班选择', () => {
     tabs[1].click()
     await settle()
 
-    expect(doctorNames()).toEqual(['模拟林沐', '模拟陈安'])
+    expect(doctorNames()).toEqual(['模拟林沐'])
     const secondDay = [...root.querySelectorAll('.slot-list .doctor')].map(el => el.textContent?.replace(/\s+/g, ' ') ?? '')
     expect(secondDay[0]).toContain('余 10 号')
     expect(secondDay[0]).toContain('¥12.00')
-    expect(secondDay[1]).toContain('已约满')
-    expect(secondDay[1]).toContain('¥30.00')
-    expect(secondDay[1]).toContain('出诊日期 2030-08-22')
+    expect(secondDay[0]).toContain('出诊日期 2030-08-22')
+    expect(secondDay).toHaveLength(1)
     expect(dateTabs()[1].getAttribute('aria-pressed')).toBe('true')
+    expect(selectButtons()).toHaveLength(1)
     expect(selectButtons()[0].disabled).toBe(false)
-    expect(selectButtons()[1].disabled).toBe(true)
     expect(request.mock.calls.length).toBe(requestsBefore)
     expect(root.textContent).not.toContain('模拟挂号成功')
     expect(request.mock.calls.filter(([cfg]) => cfg.url.endsWith('/confirm'))).toHaveLength(0)
@@ -348,6 +347,33 @@ describe('T06 出诊医生与排班选择', () => {
     expect(filterButton('上午').getAttribute('aria-pressed')).toBe('true')
   })
 
+  // Codex 补充。模拟接口若混入余号为零的排班，统计和空态只考虑可预约班次。
+  it('某个午别全满时仍可清除筛选，满号日期不计入总数', async () => {
+    await openToDoctors({ ...choosingAll, slots: [slotA, slotE] })
+    expect(dateTabs()).toHaveLength(1)
+    expect(root.querySelector('.filter-count')?.textContent).toContain('本科室共 1 个')
+    filterButton('下午').click()
+    await settle()
+    expect(root.textContent).toContain('当前筛选条件下暂无号源')
+    expect(selectButtons()).toHaveLength(0)
+    button('清除筛选').click()
+    await settle()
+    expect(doctorNames()).toEqual([slotA.doctorName])
+  })
+
+  it('仅剩零余号班次时提示整科无号，刷新后可恢复', async () => {
+    await openToDoctors({ ...choosingAll, slots: [slotE] })
+    expect(root.textContent).toContain('本科室近期暂无可用号源')
+    expect(selectButtons()).toHaveLength(0)
+    reply({ ...choosingAll, revision: 5, slots: [slotE, slotC] })
+    button('刷新号源').click()
+    await settle()
+    expect(root.textContent).not.toContain('本科室近期暂无可用号源')
+    expect(dateTabs()).toHaveLength(1)
+    expect(selectButtons()).toHaveLength(1)
+    expect(selectButtons()[0].disabled).toBe(false)
+  })
+
   it('区分筛选无结果与整科无号，分别支持清除筛选、刷新与改选', async () => {
     await openToDoctors({ ...choosingAll, slots: [slotA, slotB, slotD] })
     const requestsBefore = request.mock.calls.length
@@ -471,10 +497,9 @@ describe('T06 出诊医生与排班选择', () => {
     expect(root.textContent).toContain('会话或号源已更新')
     expect(root.textContent).toContain('内科 · 选择医生')
     const buttons = selectButtons()
-    expect(buttons).toHaveLength(3)
-    expect(buttons[0].disabled).toBe(true)
-    expect(buttons[0].closest('.doctor')?.textContent).toContain('已约满')
-    expect(buttons[1].disabled).toBe(false)
+    expect(doctorNames()).toEqual([slotA.doctorName, slotC.doctorName])
+    expect(buttons).toHaveLength(2)
+    expect(buttons.every(item => !item.disabled)).toBe(true)
 
     reply({
       ...choosingAll,
@@ -483,7 +508,7 @@ describe('T06 出诊医生与排班选择', () => {
       selected: slotA,
       confirmationId: 'confirm-demo-slot-42',
     })
-    buttons[1].click()
+    buttons[0].click()
     await settle()
 
     expect(request.mock.calls.at(-1)?.[0]).toMatchObject({
