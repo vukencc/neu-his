@@ -78,7 +78,7 @@ function restart() {
           @back="back(2)" @refresh="run('departments/select', { departmentId: state.department.id })"
           @choose="run('slots/select', { slotId: $event })" />
         <BookingReview v-else-if="step === 4" :state="state" :locked="locked" :confirming="pending === 'confirm'"
-          @back="back(3)" @confirm="confirmBooking" @restart="restart" />
+          :needs-sync="needsSync" @back="back(3)" @confirm="confirmBooking" @restart="restart" />
         <p v-if="pending && !['messages', 'confirm'].includes(pending)" class="loading" role="status">正在更新<i /></p>
       </template>
     </main>
