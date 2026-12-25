@@ -1,4 +1,4 @@
-# Codex 辅助搭建。默认仅访问本机内存库，MySQL 的导入步骤见 backend/README.md。
+# Codex 辅助配置。运行时只核对 MySQL 表和访问权限，建库步骤见 backend/README.md。
 spring:
   jackson:
     deserialization:
@@ -8,12 +8,14 @@ spring:
   application:
     name: his-service
   datasource:
-    url: jdbc:h2:mem:his;MODE=MySQL;DB_CLOSE_DELAY=-1
+    url: ${DB_URL:jdbc:mysql://127.0.0.1:3306/neu_his}
+    username: ${DB_USERNAME:neu_his}
+    password: ${DB_PASSWORD}
+    driver-class-name: com.mysql.cj.jdbc.Driver
   sql:
     init:
-      mode: embedded
-      schema-locations: classpath:db/schema.sql
-      data-locations: classpath:db/data.sql
+      mode: always
+      schema-locations: classpath:db/verify.sql
       encoding: UTF-8
   data:
     redis:
@@ -31,20 +33,6 @@ management:
   health:
     redis:
       enabled: false
-
----
-spring:
-  config:
-    activate:
-      on-profile: mysql
-  datasource:
-    url: ${DB_URL}
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
-    driver-class-name: com.mysql.cj.jdbc.Driver
-  sql:
-    init:
-      mode: never
 
 ---
 spring:
