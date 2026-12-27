@@ -10,6 +10,7 @@ export default [
   ...vue.configs['flat/essential'],
   {
     files: ['**/*.vue'],
+    rules: { 'max-lines': ['error', 500] },
     languageOptions: {
       parserOptions: { parser: ts.parser },
     },
