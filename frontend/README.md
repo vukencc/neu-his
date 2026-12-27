@@ -37,6 +37,8 @@ npm run dev
 
 ## 验证
 
+每个 `.vue` 文件最多 500 行，模板、脚本、样式、注释和空行均计入。文件末尾的单个换行符不额外计行。`npm run lint` 和 `npm test` 都会检查该上限，超限时请按职责拆分组件。
+
 ```sh
 npm run lint
 npm run typecheck
