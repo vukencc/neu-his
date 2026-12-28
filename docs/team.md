@@ -23,6 +23,10 @@
 
 共享请求封装在 `frontend/src/api/triage.ts`，统一调度在 `frontend/src/App.vue`。各组件用已有属性和事件交接。D5 只处理本次模拟挂号，回执排除问询和凭据。D2–D5 各自在 frontend/tests/ 下写自己模块的正常和失败测试。共享 API 需要变动时让 D1 先同步字段和示例，避免四个人同时维护不同版本的会话对象。
 
+## 三端共用接口
+
+电脑与手机网页共用 Vue 页面。D1 维护 [微信小程序](miniprogram.md) 的请求和状态管理，D2–D5 按原工单核对对应步骤。修改 API 字段或错误语义时，同时检查 `frontend/src/api/triage.ts` 和 `miniprogram/lib/`。微信小程序的测试在 `tests/miniprogram/`，不会打包到客户端。
+
 ## 交接
 
 1. D2 将主诉、时长、伴随情况交给 D3。服务端进入 RECOMMENDED 才可选科。

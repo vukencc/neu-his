@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" fill="none">
+  <defs><linearGradient id="cloud" x1="4" y1="4" x2="39" y2="42" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#19BAEA"/><stop offset=".56" stop-color="#167CF4"/><stop offset="1" stop-color="#315AEC"/>
+  </linearGradient></defs>
+  <rect x="1" y="1" width="42" height="42" rx="14" fill="url(#cloud)"/>
+  <path d="M10 23.5C10 19.9 12.3 17.3 15.8 16.5C16.3 13.5 19.1 11 22.6 11C26.4 11 29.6 13.6 30 17.2C32.9 18.1 35 20.7 35 23.8C35 27.8 31.8 31 27.8 31H19L14.2 34.2L14.3 30.2C11.5 28.9 10 26.8 10 23.5Z" fill="white"/>
+  <path d="M18.5 22.5H26.5M22.5 18.5V26.5" stroke="#197AF3" stroke-width="3" stroke-linecap="round"/>
+</svg>

@@ -7,6 +7,7 @@
 ```sh
 (cd backend && mvn -B verify)
 (cd frontend && npm ci && npm run lint && npm run typecheck && npm test && npm run build)
+node --test tests/miniprogram/*.test.cjs
 python3 -m unittest discover -s scripts/tests -v
 git diff --check
 ```

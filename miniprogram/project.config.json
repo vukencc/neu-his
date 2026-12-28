@@ -1,0 +1,12 @@
+{
+  "description": "云诊 AI 导诊 · 教学模拟",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "./",
+  "appid": "",
+  "projectname": "yunzhen-triage",
+  "setting": {
+    "es6": true,
+    "minified": true,
+    "urlCheck": true
+  }
+}

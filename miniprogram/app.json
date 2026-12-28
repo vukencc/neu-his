@@ -1,0 +1,12 @@
+{
+  "pages": ["pages/triage/index"],
+  "window": {
+    "navigationBarTitleText": "云诊 · AI 导诊",
+    "navigationBarBackgroundColor": "#ffffff",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f5f9ff"
+  },
+  "networkTimeout": { "request": 24000 },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

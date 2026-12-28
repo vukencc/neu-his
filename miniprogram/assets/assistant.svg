@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 182" fill="none">
+  <!-- Codex 绘制的教学导诊助手。 -->
+  <defs>
+    <radialGradient id="porcelain" cx=".36" cy=".14" r=".92">
+      <stop stop-color="#FFF"/><stop offset=".49" stop-color="#F3FAFF"/><stop offset=".8" stop-color="#D7EAFF"/><stop offset="1" stop-color="#A4C9FE"/>
+    </radialGradient>
+    <linearGradient id="face" x1="0" y1="0" x2=".26" y2="1">
+      <stop stop-color="#112752"/><stop offset="1" stop-color="#23457F"/>
+    </linearGradient>
+    <linearGradient id="blue" x2=".75" y2="1">
+      <stop stop-color="#63D7FF"/><stop offset=".62" stop-color="#368FFF"/><stop offset="1" stop-color="#3266E8"/>
+    </linearGradient>
+    <linearGradient id="eye" x2=".25" y2="1">
+      <stop stop-color="#BFFFFC"/><stop offset="1" stop-color="#48E2FB"/>
+    </linearGradient>
+    <radialGradient id="shadow">
+      <stop stop-color="#92BDF5" stop-opacity=".46"/><stop offset="1" stop-color="#9FCCFF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="111" cy="166" rx="68" ry="12" fill="url(#shadow)"/>
+  <path d="M37 31Q39 42 48 43Q38 45 37 55Q35 45 26 43Q35 42 37 31Z" fill="#70BCFF"/>
+  <path d="M185 20Q187 34 198 35Q187 37 185 49Q183 37 172 35Q183 34 185 20Z" fill="#52D8D7"/>
+  <circle cx="21" cy="102" r="3.4" fill="#69DCD5"/>
+  <circle cx="202" cy="68" r="3" fill="#71B1FC"/>
+  <g transform="rotate(-5 110 90)">
+    <path d="M77 121Q57 118 50 129C43 145 58 151 70 142L84 133Z" fill="url(#porcelain)" stroke="#BBD7F6"/>
+    <path d="M145 121Q163 122 168 110L179 117Q178 139 152 142Z" fill="url(#porcelain)" stroke="#BBD7F6"/>
+    <rect x="161" y="107" width="20" height="13" rx="6.5" fill="url(#blue)" transform="rotate(24 171 113)"/>
+    <path d="M165 104C161 99 157 94 160 91C164 87 166 92 168 93L170 83C171 77 177 77 178 84L178 89C185 85 194 92 190 103C186 115 174 116 165 104Z" fill="url(#porcelain)" stroke="#ACCCF3" stroke-width="1.5"/>
+    <rect x="72" y="111" width="78" height="46" rx="22" fill="url(#porcelain)" stroke="#BBD7F6"/>
+    <path d="M89 115L111 136L133 115" fill="url(#blue)"/>
+    <path d="M91 115Q85 137 94 143Q110 151 115 132M130 114Q139 126 132 139" stroke="#4A80DA" stroke-width="3.3" stroke-linecap="round"/>
+    <circle cx="131" cy="141" r="6.6" fill="#2E6BDA"/>
+    <circle cx="131" cy="141" r="4" fill="#9AF3EF"/>
+    <path d="M111 37V19" stroke="#5497EE" stroke-width="6"/>
+    <circle cx="111" cy="16" r="9" fill="url(#blue)"/>
+    <circle cx="108" cy="13" r="2.5" fill="#DAFEFF"/>
+    <rect x="39" y="59" width="21" height="37" rx="10" fill="url(#blue)"/>
+    <rect x="160" y="59" width="21" height="37" rx="10" fill="url(#blue)"/>
+    <rect x="49" y="29" width="122" height="92" rx="42" fill="url(#porcelain)" stroke="#B4D8FB" stroke-width="1.4"/>
+    <rect x="59" y="48" width="100" height="64" rx="30" fill="#92BDF8"/>
+    <rect x="60" y="50" width="98" height="61" rx="29" fill="url(#face)"/>
+    <path d="M67 73C71 58 83 55 98 55H126C130 55 135 56 138 57C115 55 88 61 67 73Z" fill="#4777AE" opacity=".6"/>
+    <rect x="81" y="69" width="10" height="20" rx="5" fill="url(#eye)"/>
+    <rect x="127" y="69" width="10" height="20" rx="5" fill="url(#eye)"/>
+    <path d="M102 90Q109 98 116 90" stroke="#85F3F7" stroke-width="4" stroke-linecap="round"/>
+    <path d="M76 92H83M136 92H143" stroke="#FFA5B4" stroke-width="4" stroke-linecap="round"/>
+    <path d="M106 39H114M110 35V43" stroke="#338DFA" stroke-width="3.7" stroke-linecap="round"/>
+  </g>
+</svg>
