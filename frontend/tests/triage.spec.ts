@@ -49,7 +49,7 @@ function reject(status: number) {
   request.mockRejectedValueOnce({ isAxiosError: true, response: { status } })
 }
 function button(name: string) {
-  const item = [...root.querySelectorAll('button')].find(el => el.textContent.trim() === name)
+  const item = [...root.querySelectorAll('button')].find(el => el.textContent.trim() === name || el.getAttribute('aria-label') === name)
   if (!item) throw new Error('未找到按钮 ' + name)
   return item
 }
@@ -118,7 +118,7 @@ it('支持改选科室和刷新，无号时没有选择或确认按钮', async (
   await toReview()
   const changed = { ...choosing, department: alternative, slots: [], revision: 6 }
   reply(changed, { ...changed, revision: 7 })
-  await click('重选医生', '重新选科', '外科', '刷新号源')
+  await click('重选医生', '重新选科', '选择外科并查看出诊医生', '刷新号源')
   expect(request.mock.calls.slice(-2).map(([config]) => config.data)).toEqual([
     { revision: 5, departmentId: 2 }, { revision: 6, departmentId: 2 },
   ])
@@ -205,6 +205,27 @@ it('号源失效自动查询状态，整科满号时隐藏班次并允许刷新�
   expect(root.querySelector('.confirm')).toBeNull()
 })
 
+it.each(['查看出诊医生', '刷新号源'])('%s 发生冲突且查询失败时保留全局核对入口，不误报更新中', async action => {
+  reply(fresh, duration, extra, recommended)
+  await open()
+  await click('咳嗽', '3天', '没有')
+  if (action === '刷新号源') {
+    reply(choosing)
+    await click('查看出诊医生')
+  }
+  reject(409)
+  reject(500)
+  await click(action)
+  expect(root.querySelectorAll('[role="alert"]')).toHaveLength(1)
+  expect(root.querySelector('.status-banner.is-submitting')).toBeNull()
+  expect(button(action).disabled).toBe(true)
+  reply(choosing)
+  await click('核对最新状态')
+  expect(request.mock.calls.at(-1)?.[0]).toMatchObject({ url: '/api/v1/triage/state', method: 'get' })
+  expect(root.querySelector('[role="alert"]')).toBeNull()
+  expect(button('刷新号源').disabled).toBe(false)
+})
+
 it('确认遇到网络中断，先核对状态，禁止直接重发', async () => {
   await toReview()
   request.mockRejectedValueOnce(new Error('offline'))
@@ -212,6 +233,8 @@ it('确认遇到网络中断，先核对状态，禁止直接重发', async () =
   await click('确认模拟挂号')
   expect(button('确认模拟挂号').disabled).toBe(true)
   expect(root.textContent).not.toContain('模拟挂号成功')
+  expect(root.querySelectorAll('[role="alert"]')).toHaveLength(1)
+  expect(root.querySelector('.review .status-banner')?.contains(button('核对最新状态'))).toBe(true)
   await click('核对最新状态')
   expect(root.textContent).toContain('DEMO-TEST')
   expect(request.mock.calls.filter(([config]) => config.url.endsWith('/confirm'))).toHaveLength(1)

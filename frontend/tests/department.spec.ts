@@ -105,7 +105,7 @@ async function settle() {
 }
 
 function button(label: string, container: ParentNode = root) {
-  const item = [...container.querySelectorAll('button')].find(el => el.textContent?.trim() === label)
+  const item = [...container.querySelectorAll('button')].find(el => el.textContent?.trim() === label || el.getAttribute('aria-label') === label)
   if (!item) throw new Error('未找到按钮 ' + label)
   return item as HTMLButtonElement
 }
@@ -157,7 +157,6 @@ describe('T05 科室推荐与自主改选', () => {
       '咳嗽',
       '3天',
       '没有',
-      'AI 推荐科室',
       '呼吸与咳嗽',
       '消化与腹痛',
       '心血管与血压',
@@ -171,7 +170,8 @@ describe('T05 科室推荐与自主改选', () => {
     expect(root.querySelector('.recommended h2')?.textContent).toBe('内科')
     expect(root.querySelector('.recommended .tag.is-recommended')?.textContent).toBe('AI 推荐')
     expect(root.querySelector('.recommended .tag.is-selected')).toBeNull()
-    expect(root.querySelector('.recommended')?.textContent).toContain('推荐参考内科就诊。')
+    expect(root.querySelector('.recommended')?.getAttribute('aria-label')).toBe('AI 推荐科室')
+    expect(root.querySelector('.recommended .recommendation-note')?.textContent).toBe('推荐参考内科就诊。')
     const alternatives = root.querySelector('.dept-grid')
     for (const name of ['外科', '皮肤科', '耳鼻喉科']) expect(alternatives?.textContent).toContain(name)
     expect(root.innerHTML).not.toContain(sessionToken)
@@ -189,6 +189,13 @@ describe('T05 科室推荐与自主改选', () => {
     expect(root.textContent).toContain('内科 · 选择医生')
     expect(root.textContent).toContain('模拟林沐')
     expect(request.mock.calls.filter(([cfg]) => cfg.url.endsWith('/confirm'))).toHaveLength(0)
+  })
+
+  it('缺失的摘要字段只标待补，空白不能算作已采集', () => {
+    mountDepartment({ ...recommended, duration: '   ', extra: '' })
+    expect(root.querySelectorAll('.intake-summary .pending')).toHaveLength(2)
+    expect(root.querySelector('.summary-hint')?.textContent).toContain('持续时长、伴随情况')
+    expect(root.querySelector('.intake-summary .is-done')).toBeNull()
   })
 
   it('返回重选后突出上次选择；改选有效科室后清除旧医生与确认信息，不触发挂号', async () => {
@@ -213,12 +220,13 @@ describe('T05 科室推荐与自主改选', () => {
     expect(root.querySelector('.recommended h2')?.textContent).toBe('内科')
     expect(root.querySelector('.recommended .tag.is-recommended')?.textContent).toBe('AI 推荐')
     expect(root.querySelector('.recommended .tag.is-selected')?.textContent).toBe('上次选择')
-    expect(root.textContent).toContain('返回重选')
-    expect(root.textContent).toContain('上次实际选择为「内科」')
+    expect(root.querySelector('.step-heading .is-pending')?.textContent).toBe('重新选科')
+    expect(root.querySelector('.status-banner.is-sync')).toBeNull()
+    expect(root.textContent).toContain('上次选择了内科')
     expect(root.textContent).toContain('不会自动提交挂号')
 
     reply(choosingSurgery)
-    button('外科').click()
+    button('选择外科并查看出诊医生').click()
     await settle()
 
     expect(request.mock.calls.at(-1)?.[0]).toMatchObject({
@@ -244,9 +252,10 @@ describe('T05 科室推荐与自主改选', () => {
     const surgeryCard = [...root.querySelectorAll('.dept-card')].find(card => card.textContent?.includes('外科'))
     expect(surgeryCard?.querySelector('.tag.is-selected')?.textContent).toBe('上次选择')
     expect(surgeryCard?.querySelector('.tag.is-recommended')).toBeNull()
-    expect(root.textContent).toContain('返回重选')
-    expect(root.textContent).toContain('上次实际选择为「外科」')
-    expect(root.textContent).not.toContain('AI 推荐说明：')
+    expect(root.querySelector('.step-heading .is-pending')?.textContent).toBe('重新选科')
+    expect(root.querySelector('.status-banner.is-sync')).toBeNull()
+    expect(root.textContent).toContain('上次选择了外科')
+    expect(root.querySelector('.recommendation-note')).toBeNull()
 
     resetMount()
     mountDepartment({ ...choosingInternal, phase: 'CHOOSING' })
@@ -254,7 +263,7 @@ describe('T05 科室推荐与自主改选', () => {
 
     expect(root.querySelector('.recommended .tag.is-recommended')?.textContent).toBe('AI 推荐')
     expect(root.querySelector('.recommended .tag.is-selected')?.textContent).toBe('上次选择')
-    expect(root.textContent).toContain('上次实际选择为「内科」')
+    expect(root.textContent).toContain('上次选择了内科')
   })
 
   it('推荐缺失、推荐不在有效目录或科室目录为空时给出明确提示且只允许选择有效科室', async () => {
@@ -267,7 +276,7 @@ describe('T05 科室推荐与自主改选', () => {
     for (const name of ['内科', '外科', '皮肤科', '耳鼻喉科']) {
       expect(root.querySelector('.dept-grid')?.textContent).toContain(name)
     }
-    button('外科').click()
+    button('选择外科并查看出诊医生').click()
     expect(onChoose).toHaveBeenCalledTimes(1)
     expect(onChoose).toHaveBeenCalledWith(surgery.id)
 
@@ -365,7 +374,8 @@ describe('T05 科室推荐与自主改选', () => {
     await nextTick()
 
     const actionButtons = [...root.querySelectorAll('button')] as HTMLButtonElement[]
-    expect(actionButtons.map(item => item.textContent?.trim())).toEqual(['查看出诊医生', '外科', '皮肤科', '耳鼻喉科'])
+    expect(actionButtons.map(item => item.getAttribute('aria-label') || item.textContent?.trim()))
+      .toEqual(['查看出诊医生', '选择外科并查看出诊医生', '选择皮肤科并查看出诊医生', '选择耳鼻喉科并查看出诊医生'])
     for (const item of actionButtons) {
       expect(item.type).toBe('button')
       expect(item.tabIndex).toBe(0)

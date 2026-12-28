@@ -193,9 +193,9 @@ describe('T07 预约确认与教学模拟回执', () => {
 
     expect(request.mock.calls.filter(([cfg]) => cfg.url.endsWith('/confirm'))).toHaveLength(1)
     expect(root.textContent).toContain('提交中')
-    expect(root.textContent).toContain('正在提交模拟挂号')
+    expect(root.querySelector('.review [role="status"]')?.textContent).toContain('正在提交模拟挂号')
     expect(root.textContent).not.toContain('尚未扣号')
-    expect(root.textContent).toContain('以服务端返回结果为准')
+    expect(root.querySelector('.review .lead')).toBeNull()
     expect(button('正在提交…').disabled).toBe(true)
     expect(button('重选医生').disabled).toBe(true)
 
@@ -204,6 +204,7 @@ describe('T07 预约确认与教学模拟回执', () => {
 
     expect(root.textContent).toContain('已完成')
     expect(root.textContent).toContain('模拟挂号成功')
+    expect(root.querySelector('.review .lead')?.textContent).toContain('不具备真实就诊效力')
     expect(root.textContent).toContain(receiptA.number)
     expect(root.querySelector('.confirm')).toBeNull()
 
@@ -297,7 +298,9 @@ describe('T07 预约确认与教学模拟回执', () => {
 
     expect(root.textContent).toContain('待核验')
     expect(root.textContent).toContain('结果待核验')
-    expect(root.textContent).toContain('以服务端核验结果为准')
+    expect(root.querySelectorAll('[role="alert"]')).toHaveLength(1)
+    expect(root.querySelector('.review .lead')).toBeNull()
+    expect(button('核对最新状态').closest('.status-banner.is-sync[role="alert"]')).not.toBeNull()
     expect(root.textContent).not.toContain('尚未扣号')
     expect(root.textContent).not.toContain('模拟挂号成功')
     expect(button('确认模拟挂号').disabled).toBe(true)
@@ -316,6 +319,44 @@ describe('T07 预约确认与教学模拟回执', () => {
     await settle()
     expect(writeText).toHaveBeenCalledTimes(1)
     expect(writeText.mock.calls[0][0]).toContain(receiptA.number)
+  })
+
+  it('核对期间防止连击，查询失败后仍能再次核对且不重发挂号', async () => {
+    await mountAppToReview()
+    request.mockRejectedValueOnce(new Error('timeout'))
+    button('确认模拟挂号').click()
+    await settle()
+
+    let rejectSync!: (reason: Error) => void
+    request.mockReturnValueOnce(new Promise((_, reject) => { rejectSync = reject }))
+    const syncButton = button('核对最新状态')
+    syncButton.click()
+    syncButton.click()
+    await nextTick()
+
+    expect(request.mock.calls.filter(([cfg]) => cfg.url.endsWith('/state'))).toHaveLength(1)
+    expect(request.mock.calls.at(-1)?.[0].method).toBe('get')
+    expect(button('正在核对…').disabled).toBe(true)
+    expect(syncButton.getAttribute('aria-busy')).toBe('true')
+    expect(button('确认模拟挂号').disabled).toBe(true)
+    expect(root.textContent).not.toContain('尚未扣号')
+
+    rejectSync(new Error('offline'))
+    await settle()
+    expect(root.querySelectorAll('[role="alert"]')).toHaveLength(1)
+    expect(root.querySelector('.review [role="alert"]')?.textContent).toContain('暂时无法确认最新状态')
+    expect(button('核对最新状态').disabled).toBe(false)
+    expect(button('确认模拟挂号').disabled).toBe(true)
+    expect(button('重选医生').disabled).toBe(true)
+    expect(root.textContent).not.toContain('尚未扣号')
+
+    reply(bookedA)
+    button('核对最新状态').click()
+    await settle()
+    expect(root.querySelector('[role="alert"]')).toBeNull()
+    expect(root.querySelector('.receipt-code')?.textContent).toBe(receiptA.number)
+    expect(request.mock.calls.filter(([cfg]) => cfg.url.endsWith('/confirm'))).toHaveLength(1)
+    expect(request.mock.calls.filter(([cfg]) => cfg.url.endsWith('/state'))).toHaveLength(2)
   })
 
   it('响应丢失后核对最新状态仍为 PENDING 时，允许本人用原确认编号重新确认', async () => {
@@ -348,6 +389,24 @@ describe('T07 预约确认与教学模拟回执', () => {
     })
     expect(root.textContent).toContain('已完成')
     expect(root.textContent).toContain(receiptA.number)
+  })
+
+  it('收到以确认编号冒充流水号的回执时，可重新查询有效回执且不重发确认', async () => {
+    await mountAppToReview()
+    reply({ ...bookedA, receipt: { ...receiptA, number: confirmationIdA } }, bookedA)
+    button('确认模拟挂号').click()
+    await settle()
+
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('未获取到有效挂号回执')
+    expect(root.textContent).not.toContain(confirmationIdA)
+    expect(root.textContent).not.toContain('模拟挂号成功')
+    expect(root.querySelector('.confirm')).toBeNull()
+    button('核对最新状态').click()
+    await settle()
+
+    expect(request.mock.calls.at(-1)?.[0]).toMatchObject({ url: '/api/v1/triage/state', method: 'get' })
+    expect(request.mock.calls.filter(([cfg]) => cfg.url.endsWith('/confirm'))).toHaveLength(1)
+    expect(root.querySelector('.receipt-code')?.textContent).toBe(receiptA.number)
   })
 
   it('复制失败或缺少剪贴板权限时展示可手动选取的完整教学模拟回执', async () => {
@@ -460,6 +519,8 @@ describe('T07 预约确认与教学模拟回执', () => {
     expect(root.querySelector('.receipt-code')).toBeNull()
     if (invalidState.phase === 'BOOKED') {
       expect(root.textContent).not.toContain('尚未扣号')
+      expect(button('重选医生').disabled).toBe(true)
+      expect(button('核对最新状态').disabled).toBe(false)
     }
   })
 
@@ -503,6 +564,6 @@ describe('T07 预约确认与教学模拟回执', () => {
     await nextTick()
     expect(root.textContent).toContain('待核验')
     expect(root.textContent).not.toContain('尚未扣号')
-    expect(root.textContent).toContain('以服务端核验结果为准')
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('避免重复提交')
   })
 })

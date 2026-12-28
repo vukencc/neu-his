@@ -141,7 +141,12 @@ it('逐轮输入“咳嗽”“3天”“没有”：摘要按服务端字段逐
   expect(request.mock.calls[3][0].data).toEqual({ revision: 2, text: '没有' })
   expect(request).toHaveBeenCalledTimes(4)
   expect(host.querySelector('.recommended h2')?.textContent).toBe('内科')
-  expect(host.querySelector('.intake-summary')).toBeNull()
+  expect(host.querySelector('.intake, .history')).toBeNull()
+  expect(host.querySelectorAll('.intake-summary')).toHaveLength(1)
+  expect([...host.querySelectorAll('.department-choice .summary-item dd')].map(el => el.textContent))
+    .toEqual(['咳嗽', '3天', '没有'])
+  expect(host.querySelector('.summary-hint, .summary-item.pending')).toBeNull()
+  expect(host.querySelector('.intake-summary .is-done')?.textContent).toBe('三项齐全')
   expect(host.innerHTML).not.toContain(token)
 })
 
@@ -155,7 +160,7 @@ it('新会话一次输入“皮疹两天，无其他不适”只发一条消息�
     url: '/api/v1/triage/messages', method: 'post', data: { revision: 0, text: '皮疹两天，无其他不适' },
   })
   expect(host.querySelector('.recommended h2')?.textContent).toBe('皮肤科')
-  expect([...host.querySelectorAll('.summary-card dd')].map(el => el.textContent?.trim()))
+  expect([...host.querySelectorAll('.department-choice .intake-summary dd')].map(el => el.textContent?.trim()))
     .toEqual(['皮疹', '2天', '没有'])
 })
 
