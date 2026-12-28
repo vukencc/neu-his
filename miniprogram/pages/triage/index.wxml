@@ -1,0 +1,303 @@
+<!-- Codex 辅助实现。仅渲染本次导诊的摘要、排班与已核验的回执。 -->
+<template name="scope">
+  <view class="scope-label">擅长方向</view>
+  <view wx:if="{{scopes.length}}" class="scope-list">
+    <text wx:for="{{scopes}}" wx:key="*this" class="scope">{{item}}</text>
+  </view>
+  <view wx:else class="note">具体范围以出诊医生专长与可预约号源为准。</view>
+</template>
+
+<view class="shell">
+  <view class="topbar">
+    <view class="row">
+      <view class="brand">
+        <image class="logo" src="/assets/yun.svg" mode="aspectFit" />
+        云诊<text class="brand-sub">AI 导诊</text>
+      </view>
+      <view class="tools">
+        <button wx:if="{{canRestart}}" class="btn link" disabled="{{locked}}" bindtap="restart">
+          <text class="action-icon">↶</text>重新导诊
+        </button>
+        <button class="btn help" aria-label="使用说明" bindtap="help"><text class="help-icon">?</text></button>
+      </view>
+    </view>
+    <view class="steps" aria-label="导诊流程">
+      <view wx:for="{{steps}}" wx:key="*this"
+        class="step {{step > index + 1 || receiptNumber ? 'done' : (step === index + 1 ? 'current' : '')}}">
+        <text class="step-number">{{step > index + 1 || receiptNumber ? '✓' : index + 1}}</text>{{item}}
+      </view>
+    </view>
+  </view>
+
+  <view class="main {{!phase || (phase === 'ASKING' && !hasInfo) ? 'welcome' : ''}}">
+    <view wx:if="{{!phase}}" class="center">
+      <image class="mascot" src="/assets/assistant.svg" mode="aspectFit" />
+      <view class="greeting">您好，我是<text class="accent">云诊助手</text></view>
+      <view wx:if="{{pending}}" class="lead loading">正在连接 AI 导诊助手…</view>
+      <block wx:else>
+        <view class="lead">{{error}}</view>
+        <button class="btn primary action" bindtap="connect">重新连接</button>
+      </block>
+    </view>
+
+    <view wx:elif="{{phase === 'URGENT'}}" class="urgent center">
+      <icon type="warn" color="#db5a37" size="50" />
+      <view class="title">请优先处理紧急情况</view>
+      <view class="lead">{{question}}</view>
+      <view wx:if="{{error}}" class="banner warning">{{error}}</view>
+      <button class="btn secondary action" disabled="{{locked}}" bindtap="restart">结束本次导诊</button>
+    </view>
+
+    <block wx:else>
+      <view wx:if="{{(error || needsSync) && !(step === 4 && needsSync)}}" class="banner warning global-error">
+        <view>{{error || '请先核对最新状态，再继续导诊。'}}</view>
+        <button wx:if="{{needsSync}}" class="btn primary sync-action" disabled="{{!!pending}}" bindtap="sync">
+          {{pending === 'state' ? '正在核对…' : '核对最新状态'}}
+        </button>
+      </view>
+
+      <!-- 同一份只读摘要贯穿问询与选科。 -->
+      <block wx:if="{{(step === 1 && hasInfo) || step === 2}}">
+        <view class="row">
+          <view class="title">{{step === 1 ? '症状问询' : '选择就诊科室'}}</view>
+          <text wx:if="{{step === 1}}" class="status-pill">已填 {{answered}} / 3 项</text>
+          <text wx:else class="status-pill is-{{badge.kind}}">{{badge.label}}</text>
+        </view>
+        <block wx:if="{{step === 2}}">
+          <view wx:if="{{lastChoice}}" class="lead">上次选择了{{lastChoice}}。重新选科后需重选医生，不会自动提交挂号。</view>
+          <view wx:else class="lead">请结合症状和科室专长选择。AI 推荐仅供参考，不构成诊断。</view>
+        </block>
+        <view class="surface intake-summary">
+          <view class="row">
+            <text class="summary-title">本次问询摘要</text>
+            <text wx:if="{{!missingHint}}" class="status-pill is-done">三项齐全</text>
+          </view>
+          <view class="summary-list">
+            <view wx:for="{{summary}}" wx:key="key" data-field="{{item.key}}" class="row summary-item {{item.value ? '' : 'pending'}}">
+              <text class="summary-label">{{item.label}}</text>
+              <text class="summary-value">{{item.value || '待补'}}</text>
+            </view>
+          </view>
+          <view wx:if="{{missingHint}}" class="note summary-hint">{{missingHint}}</view>
+        </view>
+      </block>
+
+      <view wx:if="{{step === 1}}" class="intake">
+        <view wx:if="{{!hasInfo}}" class="center">
+          <image class="mascot" src="/assets/assistant.svg" mode="aspectFit" />
+          <view class="greeting">您好，我是<text class="accent">云诊助手</text></view>
+          <view class="lead">{{question}}</view>
+        </view>
+        <view wx:else class="history" aria-label="本次对话">
+          <block wx:for="{{history}}" wx:key="key">
+            <view wx:if="{{item.question}}" class="assistant">
+              <image class="avatar" src="/assets/assistant.svg" mode="aspectFit" />
+              <text class="bubble">{{item.question}}</text>
+            </view>
+            <text class="bubble answer">{{item.answer}}</text>
+          </block>
+          <view class="assistant">
+            <image class="avatar" src="/assets/assistant.svg" mode="aspectFit" />
+            <text class="bubble">{{question}}</text>
+          </view>
+        </view>
+        <view class="composer">
+          <textarea class="input" maxlength="200" value="{{input}}" placeholder="{{placeholder}}" placeholder-class="placeholder"
+            disabled="{{locked}}" focus="{{focusInput}}" cursor-spacing="64" confirm-type="send" show-confirm-bar="{{false}}"
+            aria-label="输入模拟问询回答" bindinput="onInput" bindconfirm="send" />
+          <view class="row">
+            <text wx:if="{{pending === 'messages'}}" class="note loading">AI 正在整理您的描述…</text>
+            <text wx:else class="note">{{input.length}} / 200</text>
+            <button class="btn send" aria-label="发送回答" disabled="{{locked || !input}}" bindtap="send">
+              <view class="send-arrow"></view>
+            </button>
+          </view>
+        </view>
+        <view wx:if="{{retry}}" class="retry-hint">
+          <text>发送未完成，回答已保留。</text>
+          <button class="btn link retry-action" disabled="{{locked}}" bindtap="retrySend">重试发送</button>
+        </view>
+        <block wx:if="{{options.length}}">
+          <view class="row shortcuts">
+            <text>{{hasInfo ? '快捷回复' : '试试这些模拟症状'}}</text>
+            <button class="btn link" disabled="{{locked}}" bindtap="swap"><text class="action-icon">↻</text>换一组</button>
+          </view>
+          <view class="examples">
+            <button wx:for="{{options}}" wx:key="*this" class="btn example" disabled="{{locked}}" data-text="{{item}}" bindtap="quick">
+              {{item}}<text class="shortcut-arrow">↗</text>
+            </button>
+          </view>
+        </block>
+        <view wx:else class="note complete-note">信息已齐全，请按提示继续回答或等待科室推荐。</view>
+        <view id="conversation-bottom" class="scroll-anchor"></view>
+      </view>
+
+      <view wx:elif="{{step === 2}}" class="department-choice">
+        <view wx:if="{{pending === 'departments/select'}}" class="banner notice">正在查询出诊医生，请稍候。</view>
+        <view wx:elif="{{deptNotice}}" class="banner warning">{{deptNotice}}</view>
+        <view wx:if="{{recommended}}" class="surface recommended {{recommended.chosen ? 'is-selected' : ''}}">
+          <view class="dept-title">
+            <view class="dept-icon"></view>
+            <text class="dept-name">{{recommended.name}}</text>
+            <text class="tag is-recommended">AI 推荐</text>
+            <text wx:if="{{recommended.chosen}}" class="tag is-selected">上次选择</text>
+          </view>
+          <button class="btn primary full" disabled="{{locked}}" data-id="{{recommended.id}}" bindtap="chooseDepartment">
+            查看出诊医生<text class="arrow">→</text>
+          </button>
+          <view wx:if="{{phase === 'RECOMMENDED' && question}}" class="recommendation-note">{{question}}</view>
+          <template is="scope" data="{{scopes: recommended.scopes}}" />
+        </view>
+        <block wx:if="{{alternatives.length}}">
+          <view class="subheading">
+            {{recommended ? '其他可选科室' : '可选科室'}}<text class="subtle">共 {{alternatives.length}} 个</text>
+          </view>
+          <view wx:for="{{alternatives}}" wx:key="id" class="surface dept-card {{item.chosen ? 'is-selected' : ''}}">
+            <view class="row">
+              <view class="dept-title">
+                <text class="heading">{{item.name}}</text>
+                <text wx:if="{{item.chosen}}" class="tag is-selected">上次选择</text>
+              </view>
+              <button class="btn secondary" aria-label="选择{{item.name}}并查看出诊医生"
+                disabled="{{locked}}" data-id="{{item.id}}" bindtap="chooseDepartment">选择<text class="arrow">›</text></button>
+            </view>
+            <template is="scope" data="{{scopes: item.scopes}}" />
+          </view>
+        </block>
+        <view wx:elif="{{recommended}}" class="lead center">暂无其他可选科室。</view>
+      </view>
+
+      <view wx:elif="{{step === 3}}" class="doctor-schedule">
+        <view class="row schedule-nav">
+          <view class="nav-links">
+            <button class="btn link" disabled="{{locked}}" bindtap="back"><text class="action-icon">‹</text>重新选科</button>
+            <button class="btn link" disabled="{{locked}}" bindtap="refresh"><text class="action-icon">↻</text>刷新号源</button>
+          </view>
+          <text class="status-pill is-{{badge.kind}}">{{badge.label}}</text>
+        </view>
+        <view class="title section-title">{{departmentName}} · 选择医生</view>
+        <view class="lead">{{phase === 'CHOOSING' ? question : '请重新选择医生及出诊时段。'}}</view>
+        <view class="note legend">仅显示可预约班次，核对并确认挂号后才会扣号。</view>
+        <view class="surface period-filter">
+          <view class="filter-label">出诊时段</view>
+          <view class="filter-options">
+            <button wx:for="{{periods}}" wx:key="*this" class="btn filter {{period === item ? 'active' : ''}}"
+              disabled="{{locked || !total}}" data-period="{{item}}" bindtap="choosePeriod">{{item}}</button>
+          </view>
+          <view wx:if="{{slots.length}}" class="note filter-count">当前日期显示 {{slots.length}} 个号源 · 本科室共 {{total}} 个</view>
+        </view>
+        <view wx:if="{{pending === 'departments/select' || pending === 'slots/select'}}" class="banner notice">正在更新排班，请稍候。</view>
+        <view wx:if="{{!slots.length}}" class="surface empty-panel">
+          <view wx:if="{{!total}}" class="banner warning">
+            <view class="banner-title">本科室近期暂无可用号源</view>
+            请稍后刷新，或选择其他科室。
+          </view>
+          <view wx:else class="banner warning">
+            <view class="banner-title">当前筛选条件下暂无号源</view>
+            当前筛选为“{{period}}”，本科室共有 {{total}} 个号源可在其他时段预约。
+          </view>
+          <button wx:if="{{total}}" class="btn primary full" disabled="{{locked}}" data-period="全部" bindtap="choosePeriod">清除筛选</button>
+          <button class="btn full {{total ? 'secondary' : 'primary'}}" disabled="{{locked}}" bindtap="refresh">再次刷新号源</button>
+          <button class="btn secondary full" disabled="{{locked}}" bindtap="back">改选其他科室</button>
+        </view>
+        <view wx:else class="surface schedule">
+          <scroll-view class="dates" scroll-x="{{true}}" scroll-into-view="day-{{date}}" aria-label="出诊日期">
+            <view class="date-row">
+              <button wx:for="{{dates}}" wx:key="date" class="btn date {{date === item.date ? 'active' : ''}}" id="day-{{item.date}}"
+                disabled="{{locked}}" data-date="{{item.date}}" bindtap="chooseDate">
+                <text>{{item.label}}</text><text class="weekday">{{item.weekday}}</text>
+              </button>
+            </view>
+          </scroll-view>
+          <view wx:for="{{slots}}" wx:key="id" class="doctor">
+            <view class="person">
+              <view class="portrait"><view class="head"></view><view class="shoulders"></view></view>
+              <view>
+                <view class="heading">{{item.doctorName}}<text class="subtle">{{item.title}}</text></view>
+                <view class="note">擅长 {{item.specialty}}</view>
+                <view class="note">出诊日期 {{item.date}}</view>
+              </view>
+            </view>
+            <view class="row shift">
+              <view>
+                <view class="time">{{item.period}}</view>
+                <view class="price">¥{{item.price}}<text class="quota">余 {{item.remaining}} 号</text></view>
+              </view>
+              <button class="btn secondary" aria-label="选择{{item.doctorName}}{{item.period}}（{{item.date}}）"
+                disabled="{{locked}}" data-id="{{item.id}}" bindtap="chooseSlot">选择</button>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view wx:elif="{{step === 4}}" class="review">
+        <block wx:if="{{receiptNumber}}">
+          <view class="success-head">
+            <icon type="success" color="#0a9d87" size="50" />
+            <text class="status-pill is-done">已完成</text>
+          </view>
+          <view class="title section-title">模拟挂号成功</view>
+          <view class="lead">请保存下方回执。本次挂号仅供教学模拟，不具备真实就诊效力。</view>
+        </block>
+        <block wx:else>
+          <view class="row review-nav">
+            <button class="btn link" disabled="{{locked || needsSync}}" bindtap="back"><text class="action-icon">‹</text>重选医生</button>
+            <text class="status-pill is-{{badge.kind}}">{{badge.label}}</text>
+          </view>
+          <view class="title section-title">核对挂号信息</view>
+          <view wx:if="{{needsSync}}" class="banner warning">
+            <view class="banner-title">挂号结果待核验</view>
+            <view>{{error || '请先核对挂号结果，避免重复提交。'}}</view>
+            <button class="btn primary sync-action" disabled="{{!!pending}}" bindtap="sync">
+              {{pending === 'state' ? '正在核对…' : '核对最新状态'}}
+            </button>
+          </view>
+          <view wx:elif="{{pending === 'confirm'}}" class="banner notice">
+            <view class="banner-title">正在提交模拟挂号</view>
+            请稍候，暂时不要刷新页面。
+          </view>
+          <view wx:else class="lead">当前尚未扣号。请核对以下信息，确认无误后再提交。</view>
+        </block>
+
+        <view wx:if="{{details}}" class="surface ticket">
+          <view class="row field"><text>就诊科室</text><text class="value">{{details.departmentName}}</text></view>
+          <view class="row field">
+            <text>出诊医生</text>
+            <view class="value">{{details.doctorName}}<text wx:if="{{!receiptNumber && details.title}}" class="subtle">{{details.title}}</text></view>
+          </view>
+          <view class="row field"><text>就诊日期</text><text class="value">{{details.date}}</text></view>
+          <view class="row field"><text>出诊时段</text><text class="value">{{details.period}}</text></view>
+          <view class="row field"><text>模拟挂号费</text><text class="value">¥{{details.price}}</text></view>
+          <view class="perforation"></view>
+          <view wx:if="{{receiptNumber}}" class="number">
+            <view>教学模拟挂号编号</view>
+            <view class="row copy-actions">
+              <button class="btn link" disabled="{{locked}}" data-kind="number" bindtap="copy">
+                <view class="copy-icon"></view>复制编号
+              </button>
+              <button class="btn secondary" disabled="{{locked}}" data-kind="receipt" bindtap="copy">
+                <view class="copy-icon"></view>复制完整回执
+              </button>
+            </view>
+            <text class="receipt-code" user-select="{{true}}">{{receiptNumber}}</text>
+            <view class="note">回执仅含挂号编号和预约信息，不含问询内容。</view>
+            <view wx:if="{{copyMessage}}" class="note {{manualCopy ? 'copy-error' : 'copy-success'}}">{{copyMessage}}</view>
+            <view wx:if="{{manualCopy}}" class="manual-copy">
+              <view class="note">长按选取下方教学模拟回执</view>
+              <text user-select="{{true}}" class="manual-text">{{manualCopy}}</text>
+            </view>
+          </view>
+          <view wx:elif="{{phase === 'PENDING'}}" class="confirm center">
+            <view>教学模拟，不会实际扣费</view>
+            <button class="btn primary full" disabled="{{!canConfirm}}" bindtap="confirm">
+              {{pending === 'confirm' ? '正在提交…' : '确认模拟挂号'}}
+            </button>
+          </view>
+        </view>
+        <button wx:if="{{receiptNumber}}" class="btn primary full new-session" disabled="{{locked}}" bindtap="restart">开始新的导诊</button>
+      </view>
+      <view wx:if="{{pending === 'reset'}}" class="lead loading center">正在更新…</view>
+    </block>
+  </view>
+  <view class="footer"><view class="lock"></view>仅供教学模拟，请勿输入真实姓名、证件号、电话或病历。</view>
+</view>

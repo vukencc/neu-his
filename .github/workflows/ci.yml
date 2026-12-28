@@ -36,6 +36,9 @@ jobs:
       - run: npm run build
       - name: Check workspace startup, navigation and application behavior
         run: npm test
+      - name: Check WeChat Mini Program page behavior
+        working-directory: .
+        run: node --test tests/miniprogram/*.test.cjs
       - name: Lint (advisory)
         continue-on-error: true
         run: npm run lint

@@ -1,0 +1,4 @@
+/* Codex 辅助实现。页面与原生按钮使用统一的盒模型。 */
+page { min-height: 100%; background: #fff }
+view, button, textarea, image, scroll-view { box-sizing: border-box }
+button::after { border: 0 }

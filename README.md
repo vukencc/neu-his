@@ -28,7 +28,13 @@
 (cd backend && mvn -B verify && java -Dserver.address=127.0.0.1 -jar target/his-service.jar)
 ```
 
-服务就绪后，另开一个终端执行 `cd frontend && npm ci && npm run dev`，访问 <http://127.0.0.1:5173/>。模型连接失败时检查服务状态，禁止将模拟成功当成已挂号。
+后端就绪后，三个入口均可独立创建导诊会话，共用模型、排班和余号。模型连接失败时检查服务状态，禁止将模拟成功当成已挂号。
+
+| 入口 | 启动方式 |
+| --- | --- |
+| 电脑浏览器 | 另开终端执行 `cd frontend && npm ci && npm run dev`，访问 <http://127.0.0.1:5173/> |
+| 手机网页 | 使用同一响应式页面。可在浏览器切换手机视口。实体手机需要能访问的网页地址和同源 API 代理 |
+| 微信小程序 | 用微信开发者工具导入 [miniprogram](miniprogram/) 目录，按[小程序运行说明](docs/miniprogram.md)配置模拟器或真机，直接请求后端，无需启动 Vite |
 
 按“咳嗽 → 3天 → 没有”体验问询，核对推荐和号源再确认。也可在独立的教学库运行 `python3 backend/scripts/triage_smoke.py`，脚本会实际占用一个模拟名额，核对余号和重复请求的回执。
 

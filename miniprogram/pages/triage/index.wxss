@@ -1,0 +1,260 @@
+/* Codex 辅助实现。沿用网页的品牌色、组件留白和手机断点，横屏时限制阅读宽度。 */
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  color: #172b4e;
+  font-size: 15px;
+  line-height: 1.5;
+  word-break: break-word;
+  background: radial-gradient(ellipse at 16% 36%, #e1efff, transparent 52%),
+              radial-gradient(ellipse at 92% 20%, #ddf8fa, transparent 47%),
+              linear-gradient(#f4f9ff, #f6faff 76%, #eef5ff);
+}
+.row, .steps, .tools, .brand, .step, .success-head, .nav-links, .dept-title, .person {
+  display: flex;
+  align-items: center;
+}
+.row, .steps { justify-content: space-between }
+.row { gap: 10px }
+.center { text-align: center }
+.main { width: calc(100% - 36px); max-width: 600px; margin: 0 auto; padding: 28px 0 }
+.welcome { flex: 1; display: flex; flex-direction: column; justify-content: center }
+.title, .greeting, .heading, .dept-name, .subheading { font-weight: 650 }
+.title { font-size: 23px; line-height: 1.4 }
+.section-title { margin-top: 18px }
+.lead { margin-top: 10px; color: #536988; line-height: 1.75 }
+.note { font-size: 13px; color: #536988; line-height: 1.6 }
+.subtle { margin-left: 6px; color: #536988; font-size: 14px; font-weight: 400 }
+.heading { font-size: 17px }
+.surface {
+  margin-top: 20px;
+  background: #fff;
+  border: 1px solid #dce6f5;
+  border-radius: 16px;
+  box-shadow: 0 10px 38px rgba(53, 101, 174, .045);
+}
+
+/* 覆盖微信原生按钮的固定尺寸和留白。 */
+.shell .btn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: auto;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  color: #536988;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  border-radius: 12px;
+}
+.shell .btn[disabled] { opacity: .56 }
+.shell .btn.button-hover { opacity: .75 }
+.btn.primary, .btn.secondary {
+  min-height: 44px;
+  padding: 0 14px;
+  font-weight: 550;
+  flex-shrink: 0;
+}
+.btn.primary { background: #225fd7; color: white; box-shadow: 0 4px 12px rgba(31, 100, 222, .13) }
+.btn.secondary { border: 1px solid #b5cffd; background: #f6faff; color: #225fd7 }
+.btn.link { min-height: 36px }
+.btn.full { width: 100%; margin-top: 12px }
+.btn.action { display: inline-flex; margin-top: 24px }
+.action-icon { margin-right: 6px; font-size: 18px }
+.arrow { margin-left: 8px; font-size: 18px }
+.status-pill, .tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  min-height: 28px;
+  white-space: nowrap;
+  color: #2c4a76;
+  background: #eaf1ff;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.status-pill.is-sync { color: #973715; background: #fff1e8 }
+.status-pill.is-submitting { color: #225fd7; background: #dceaff }
+.status-pill.is-done, .tag.is-selected { color: #057569; background: #d6f6ef }
+.banner { padding: 12px 14px; margin-top: 18px; border-radius: 14px; font-size: 13px; line-height: 1.6 }
+.warning { background: #fff3eb; border: 1px solid #f7cfb8; color: #973715 }
+.notice { background: #edf4ff; border: 1px solid #c7ddff; color: #1c4ba8 }
+.banner-title { margin-bottom: 4px; font-size: 15px; font-weight: 650 }
+.global-error { margin: 0 0 16px }
+.btn.sync-action { margin-top: 12px }
+.urgent .title { margin-top: 16px }
+.loading { color: #225fd7; font-size: 14px }
+
+/* 品牌和四步进度 */
+.topbar { padding: 12px 16px 0; background: #fff; border-bottom: 1px solid #dde9f6 }
+.topbar .row, .steps { max-width: 600px; margin: 0 auto }
+.brand { white-space: nowrap; font-weight: 700; font-size: 20px }
+.logo { width: 32px; height: 32px; margin-right: 8px }
+.brand-sub { padding-left: 8px; margin-left: 8px; border-left: 1px solid #dce6f5; color: #395270; font-size: 14px; font-weight: 550 }
+.tools { gap: 6px }
+.btn.help { width: 34px; height: 36px }
+.help-icon { width: 18px; line-height: 18px; font-size: 12px; font-weight: 600; border-radius: 50%; color: white; background: #536988 }
+.steps { padding: 16px 0 19px; font-size: 13px; color: #697b94; font-weight: 500 }
+.step { gap: 5px; white-space: nowrap }
+.step-number { width: 20px; line-height: 20px; font-size: 12px; text-align: center; background: #edf2fa; border-radius: 50% }
+.step.current { color: #225fd7; font-weight: 650 }
+.current .step-number { background: #225fd7; color: white; box-shadow: 0 0 0 4px #eaf1ff }
+.step.done { color: #257770 }
+.done .step-number { background: #d6f6ef; color: #057569 }
+.footer {
+  margin-top: auto;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #5f7492;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 18px 12px;
+  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+}
+.lock { position: relative; width: 10px; height: 8px; border: 1px solid; border-radius: 2px; margin: 3px 5px 0 0; flex-shrink: 0 }
+.lock::before { content: ""; position: absolute; left: 1px; top: -5px; width: 4px; height: 4px; border: 1px solid; border-radius: 5px 5px 0 0 }
+
+/* 问询、快捷回复和摘要 */
+.mascot { display: block; width: 154px; height: 125px; margin: 0 auto 12px }
+.greeting { font-size: 26px; line-height: 1.4 }
+.accent { color: #225fd7 }
+.intake-summary { padding: 13px 14px }
+.summary-title { color: #24416a; font-weight: 600 }
+.summary-list { margin-top: 12px }
+.summary-item { margin-top: 6px; padding: 8px 11px; border: 1px solid #e1ebf8; border-radius: 12px; background: #f8fbff }
+.summary-label { color: #536988; font-size: 12px; flex-shrink: 0 }
+.summary-value { color: #1d385c; font-weight: 600; text-align: right; font-size: 14px }
+.summary-item.pending { border-style: dashed; border-color: #e5be93; background: #fffaf3 }
+.pending .summary-value { color: #a45f20 }
+.summary-hint, .legend { margin-top: 10px }
+.history { display: flex; flex-direction: column; gap: 10px; margin-top: 18px }
+.assistant { display: flex; align-items: flex-start; gap: 6px }
+.avatar { width: 42px; height: 34px; flex-shrink: 0 }
+.bubble { padding: 10px 14px; line-height: 1.75; border-radius: 3px 18px 18px; color: #24416a; background: white; box-shadow: 0 10px 38px rgba(53, 101, 174, .045) }
+.answer { align-self: flex-end; max-width: 84%; color: white; background: #225fd7; border-radius: 18px 3px 18px 18px }
+.composer {
+  margin-top: 22px;
+  padding: 16px 14px 12px 16px;
+  border-radius: 18px;
+  border: 1px solid transparent;
+  background: linear-gradient(white, white) padding-box, linear-gradient(128deg, #92b9ff, #bed6fe, #80d9e2) border-box;
+  box-shadow: 0 16px 42px rgba(55, 110, 186, .07), 0 3px 12px rgba(107, 168, 255, .07);
+}
+.input { display: block; width: 100%; height: 66px; line-height: 1.6; font-size: 16px }
+.placeholder { color: #788ca8 }
+.btn.send { height: 38px; width: 38px; color: #fff; background: #225fd7; border-radius: 50% }
+.send-arrow { position: relative; width: 2px; height: 16px; background: currentColor }
+.send-arrow::before {
+  position: absolute; content: ""; top: 0; left: -5px; width: 10px; height: 10px;
+  border-top: 2px solid; border-left: 2px solid; transform: translateY(2px) rotate(45deg);
+}
+.retry-hint { display: flex; align-items: center; justify-content: center; margin-top: 10px; color: #6d4a24; font-size: 14px }
+.btn.retry-action { color: #225fd7; font-weight: 600 }
+.shortcuts { margin: 14px 4px 7px; color: #536988; font-size: 14px }
+.examples { display: flex; gap: 8px }
+.btn.example {
+  flex: 1;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 12px;
+  font-size: 15px;
+  color: #294669;
+  background: #fff;
+  border: 1px solid #dce6f5;
+}
+.shortcut-arrow { color: #6392d3 }
+.complete-note { margin-top: 16px }
+.scroll-anchor { height: 1px }
+
+/* 推荐科室和上次选择分别标记 */
+.recommended { padding: 18px; border-color: #cbe1ff; background: radial-gradient(ellipse at 94% 20%, #def4ff, transparent 68%), white }
+.dept-title, .scope-list { flex-wrap: wrap; gap: 8px }
+.dept-icon { position: relative; width: 12px; height: 18px; margin: 0 10px 0 2px; color: #225fd7; border: 1.5px solid }
+.dept-icon::before {
+  position: absolute; content: ""; top: 3px; left: 2px; width: 5px; height: 1px;
+  background: currentColor; box-shadow: 0 4px, 0 8px;
+}
+.dept-icon::after {
+  position: absolute; content: ""; bottom: -1px; left: 100%; width: 6px; height: 10px;
+  border: 1.5px solid;
+}
+.dept-name { font-size: 21px }
+.tag { min-height: 24px; padding: 0 9px; color: #225fd7; font-size: 12px }
+.recommendation-note { margin-top: 12px; padding: 8px 12px; border-left: 3px solid #9ac2ff; border-radius: 8px; background: #f7faff; color: #24416a; font-size: 14px }
+.scope-label { margin: 12px 0 6px; font-size: 12px; font-weight: 600; color: #294669 }
+.scope-list { display: flex; gap: 6px }
+.scope { border-radius: 99px; border: 1px solid #dbe7fa; padding: 4px 10px; background: #f1f6ff; font-size: 13px; color: #294669 }
+.subheading { margin-top: 26px; font-size: 17px }
+.dept-card { margin-top: 14px; padding: 14px }
+.surface.is-selected { border-color: #8fd6c9; box-shadow: 0 0 0 2px #d6f6ef }
+
+/* 排班筛选和医生列表 */
+.schedule-nav { flex-wrap: wrap }
+.nav-links { gap: 18px }
+.period-filter { padding: 10px 12px }
+.filter-label { color: #294669; font-weight: 600; font-size: 13px }
+.filter-options { display: flex; gap: 6px; margin: 8px 0 0; padding: 4px; background: #eef4fd; border-radius: 12px }
+.filter-count { margin-top: 8px }
+.btn.filter { flex: 1; min-height: 36px; font-weight: 550; border-radius: 9px }
+.filter.active { background: white; box-shadow: inset 0 0 0 1px #b5cffd, 0 2px 8px rgba(29, 105, 220, .1) }
+.empty-panel { padding: 14px }
+.empty-panel .banner { margin: 0 0 18px }
+.dates { white-space: nowrap; border-bottom: 1px solid #dce6f5 }
+.date-row { display: flex; padding: 12px 15px; gap: 6px }
+.btn.date { flex-direction: column; flex-shrink: 0; gap: 2px; padding: 10px 16px }
+.weekday { font-size: 13px }
+.date.active { background: #eaf3ff; box-shadow: inset 0 0 0 1px #b5cffd }
+.btn.active { color: #225fd7; font-weight: 600 }
+.doctor { margin: 0 16px; padding: 18px 0 }
+.doctor + .doctor { border-top: 1px solid #e4eefb }
+.person { gap: 12px }
+.person .subtle { font-size: 13px }
+.person .note { margin-top: 4px }
+.portrait { display: flex; align-items: center; justify-content: center; flex-direction: column; width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0; background: #edf5ff; color: #669ee8 }
+.doctor:nth-child(even) .portrait { background: #e5f8f5; color: #3cafa3 }
+.head { width: 10px; height: 10px; border-radius: 50%; background: currentColor }
+.shoulders { width: 18px; height: 7px; border-radius: 8px 8px 2px 2px; margin-top: 2px; background: currentColor }
+.shift { margin-top: 12px }
+.time { font-weight: 600 }
+.price { margin-top: 5px; color: #253e68; font-size: 13px }
+.quota { margin-left: 10px; color: #09756b }
+.shift .secondary { padding: 0 22px }
+
+/* 确认与回执 */
+.success-head { gap: 14px }
+.ticket { padding: 22px 18px }
+.field { align-items: baseline; color: #536988; line-height: 1.7 }
+.field + .field { margin-top: 17px }
+.value { flex: 1; text-align: right; font-weight: 550; color: #172b4e }
+.perforation { margin: 18px -18px; border-top: 2px dashed #deebfb }
+.number, .confirm { color: #536988; font-size: 14px }
+.copy-actions { flex-wrap: wrap; margin-top: 12px }
+.copy-icon { position: relative; width: 10px; height: 11px; margin: -2px 8px 0 3px; border: 1px solid; border-radius: 2px }
+.copy-icon::before {
+  position: absolute; content: ""; top: 2px; left: -4px; width: 8px; height: 9px;
+  border-left: 1px solid; border-bottom: 1px solid; border-radius: 0 0 0 2px;
+}
+.receipt-code { display: block; margin-top: 8px; color: #225fd7; font-weight: 600; font-family: ui-monospace, monospace; word-break: break-all }
+.number .note { margin-top: 10px }
+.copy-error { color: #973715 }
+.copy-success { color: #057569 }
+.manual-copy { margin-top: 12px; border-radius: 12px; padding: 12px; background: #f7faff; border: 1px solid #dce6f5 }
+.manual-copy .note { margin: 0 0 8px; font-weight: 600 }
+.manual-text { display: block; color: #172b4e; white-space: pre-wrap; word-break: break-all }
+.btn.new-session { margin-top: 26px }
+
+@media (max-width: 370px) {
+  .topbar { padding: 10px 10px 0 }
+  .steps { font-size: 12px }
+  .step { gap: 3px }
+  .btn.example { padding: 0 8px; justify-content: center }
+  .shortcut-arrow { display: none }
+  .nav-links { gap: 12px }
+}
