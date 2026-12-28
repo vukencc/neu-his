@@ -24,14 +24,18 @@ record Interview(String symptom, String duration, String extra) {
             entry("扭伤","扭伤"),entry("崴脚","扭伤"),entry("关节痛","关节痛"),entry("关节疼","关节痛"));
     private static final Pattern SIGNS = Pattern.compile(String.join("|", ALIASES.keySet()));
     private static final String SIGN = "(?:" + URGENT.pattern() + "|" + SIGNS.pattern() + ")";
-    // 仅在并列各项都是独立症状词且整组结束时延续否定。遇到“无发热、胸痛持续加重”
-    // 等带后续描述的语句，仅排除第一项，余下内容仍需单独检查。
-    private static final String DENIED_LIST = "(?:(?:(?:、|和|及|以及|与|或|或者)" + SIGN
-            + ")+(?=$|[,，。.!！?？;；]|但|却|不过|然而))?";
-    private static final Pattern DENIED = Pattern.compile(
-            "(?<!有|不|未|没|无|非|不是|无法|不能|难以|不敢)"
-            + "(?:没有|没|无|不伴随?|否认有?|未见|未|不是|不)(?:出现|发生|过|伴随|伴有|有)?"
-            + SIGN + DENIED_LIST);
+    // 只有整段都是明确否认的症状列表，才把否定扩展到后续项。前有“不能说”
+    // 或后有“持续加重”等描述时，保留并列项供紧急中止规则单独检查。
+    private static final String BREAK = "[,，。.!！;；]";
+    private static final String MODIFIER = "(?:出现|发生|过|伴随|伴有|有)?";
+    private static final String DENIED_LIST = "(?:^|(?<=" + BREAK + "))"
+            + "(?:没有|无|否认有?|不伴随?|未见)" + MODIFIER + SIGN
+            + "(?:(?:、|和|及|以及|与|或|或者)" + SIGN + ")+(?=$|" + BREAK + ")";
+    private static final String DENIED_ONE =
+            "(?<!有|没|无|非|不是|否认|是否|排除)"
+            + "(?<!(?:不|未|不能|无法|难以|不敢)(?:说|确认|确定|保证|证明|判断)?)"
+            + "(?:没有|没|无|不伴随?|否认有?|未见|未|不是|不)" + MODIFIER + SIGN;
+    private static final Pattern DENIED = Pattern.compile(DENIED_LIST + "|" + DENIED_ONE);
     private static final Pattern NONE = Pattern.compile("^(没有|无|没|否|没有了|都没有)[。.!！]?$|无其他|没有其[他它]|没有伴随|无伴随");
 
     static String clean(String text) {
