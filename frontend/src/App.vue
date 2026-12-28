@@ -11,6 +11,7 @@ import BookingReview from './features/booking/BookingReview.vue'
 const steps = ['描述症状', '选择科室', '选择医生', '确认挂号']
 const { state, step, pending, error, needsSync, run, confirmBooking, back } = useTriage()
 const locked = computed(() => !!pending.value || needsSync.value)
+const reviewSync = computed(() => step.value === 4 && needsSync.value)
 const dialog = ref<globalThis.HTMLDialogElement>()
 const restarting = ref(false)
 const tips = [
@@ -48,7 +49,7 @@ function restart() {
       </div>
     </header>
 
-    <main :class="{ 'intake-main': step === 1 && state?.phase !== 'URGENT' }" :aria-busy="!!pending">
+    <main :class="{ 'intake-main': step === 1 && state?.phase !== 'URGENT', 'review-main': step === 4 }" :aria-busy="!!pending">
       <template v-if="!state">
         <div class="starting">
           <img class="mascot" src="/assistant.svg" alt="" />
@@ -68,18 +69,19 @@ function restart() {
         <button class="secondary" :disabled="!!pending" @click="restart">结束本次导诊</button>
       </section>
       <template v-else>
-        <div v-if="error" role="alert" class="error">
+        <div v-if="error && !reviewSync" role="alert" class="error">
           <WarningFilled />{{ error }}
           <button v-if="needsSync" class="link" :disabled="!!pending" @click="run('state')">核对最新状态</button>
         </div>
         <IntakeChat v-if="step === 1" :state="state" :locked="locked" :thinking="pending === 'messages'" @send="run('messages', { text: $event })" />
-        <DepartmentChoice v-else-if="step === 2" :state="state" :locked="locked" @choose="run('departments/select', { departmentId: $event })" />
-        <DoctorSchedule v-else-if="step === 3 && state.department" :state="state" :locked="locked"
+        <DepartmentChoice v-else-if="step === 2" :needs-sync="needsSync" :state="state" :locked="locked" @choose="run('departments/select', { departmentId: $event })" />
+        <DoctorSchedule v-else-if="step === 3 && state.department" :needs-sync="needsSync" :state="state" :locked="locked"
           @back="back(2)" @refresh="run('departments/select', { departmentId: state.department.id })"
           @choose="run('slots/select', { slotId: $event })" />
         <BookingReview v-else-if="step === 4" :state="state" :locked="locked" :confirming="pending === 'confirm'"
-          :needs-sync="needsSync" @back="back(3)" @confirm="confirmBooking" @restart="restart" />
-        <p v-if="pending && !['messages', 'confirm'].includes(pending)" class="loading" role="status">正在更新<i /></p>
+          :needs-sync="needsSync" :syncing="pending === 'state'" :sync-error="reviewSync ? error : ''"
+          @sync="run('state')" @back="back(3)" @confirm="confirmBooking" @restart="restart" />
+        <p v-if="pending === 'reset' || (pending === 'state' && step !== 4)" class="loading" role="status">正在更新<i /></p>
       </template>
     </main>
 

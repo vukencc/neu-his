@@ -130,13 +130,13 @@ async function settle() {
 }
 
 function button(label: string, container: ParentNode = root) {
-  const item = [...container.querySelectorAll('button')].find(el => el.textContent?.trim() === label)
+  const item = [...container.querySelectorAll('button')].find(el => el.textContent?.trim() === label || el.getAttribute('aria-label') === label)
   if (!item) throw new Error('未找到按钮 ' + label)
   return item as HTMLButtonElement
 }
 
 function filterButton(label: string) {
-  const item = [...root.querySelectorAll('.filter-options button')].find(el => el.textContent?.trim() === label)
+  const item = [...root.querySelectorAll('.filter-options button')].find(el => el.textContent?.trim() === label || el.getAttribute('aria-label') === label)
   if (!item) throw new Error('未找到筛选按钮 ' + label)
   return item as HTMLButtonElement
 }
@@ -381,7 +381,8 @@ describe('T06 出诊医生与排班选择', () => {
     filterButton('下午').click()
     await settle()
     expect(root.textContent).toContain('当前筛选条件下暂无号源')
-    expect(root.textContent).toContain('当前筛选为“下午”')
+    expect(root.querySelectorAll('.doctor-schedule .status-banner')).toHaveLength(1)
+    expect(root.querySelector('.empty-panel .status-banner')?.textContent).toContain('当前筛选为“下午”')
     expect(root.textContent).toContain('本科室共有 3 个号源')
     expect(root.textContent).toContain('下午无号')
     expect(root.querySelector('.doctor')).toBeNull()
@@ -407,7 +408,8 @@ describe('T06 出诊医生与排班选择', () => {
     await openToDoctors({ ...choosingAll, slots: [] })
 
     expect(root.textContent).toContain('本科室近期暂无可用号源')
-    expect(root.textContent).toContain('近期暂无可用号源')
+    expect(root.querySelectorAll('.empty-panel .status-banner')).toHaveLength(1)
+    expect(root.querySelector('.empty-panel')?.textContent).toContain('近期暂无可用号源')
     expect(root.textContent).toContain('本科无号')
     expect(root.querySelector('.doctor')).toBeNull()
     expect(root.querySelector('.dates')).toBeNull()
@@ -438,7 +440,7 @@ describe('T06 出诊医生与排班选择', () => {
     await settle()
     expect(root.textContent).toContain('选择就诊科室')
     reply({ ...choosingAll, revision: 6, department: surgery, slots: [slotF] })
-    button('外科').click()
+    button('选择外科并查看出诊医生').click()
     await settle()
 
     expect(root.textContent).toContain('外科 · 选择医生')

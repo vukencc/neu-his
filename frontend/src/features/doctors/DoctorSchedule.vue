@@ -7,7 +7,7 @@ import type { Slot, State } from '../../api/triage'
 type PeriodFilter = 'all' | 'am' | 'pm'
 type Action = 'back' | 'refresh' | 'choose'
 
-const props = defineProps<{ state: State; locked: boolean }>()
+const props = defineProps<{ state: State; locked: boolean; needsSync?: boolean }>()
 const emit = defineEmits<{ back: []; refresh: []; choose: [id: number] }>()
 
 const filterOptions: { value: PeriodFilter; label: string }[] = [
@@ -114,6 +114,7 @@ function choose(id: number) {
 }
 
 const statusBadge = computed(() => {
+  if (props.needsSync) return { label: '待核对', kind: 'sync' as const }
   if (busy.value) return { label: '更新中', kind: 'submitting' as const }
   if (deptEmpty.value) return { label: '本科无号', kind: 'sync' as const }
   if (filterEmpty.value) return { label: `${filterLabel.value}无号`, kind: 'sync' as const }
@@ -123,7 +124,7 @@ const statusBadge = computed(() => {
 </script>
 <template>
   <section class="selection doctor-schedule">
-    <div class="schedule-nav">
+    <div class="schedule-nav step-heading">
       <div class="nav-links">
         <button type="button" class="link" :disabled="disabled" @click="requestBack"><ArrowLeft />重新选科</button>
         <button type="button" class="link" :disabled="disabled" @click="requestRefresh"><Refresh />刷新号源</button>
@@ -132,61 +133,42 @@ const statusBadge = computed(() => {
     </div>
     <h1>{{ state.department?.name }} · 选择医生</h1>
     <p class="lead">{{ state.phase === 'CHOOSING' ? state.question : '请重新选择医生及出诊时段。' }}</p>
-    <p class="legend-note">按服务端返回顺序展示当前科室的有效排班；停诊、过期与满号不可选。选择班次仅进入核对页，不会扣号或提交挂号。</p>
+    <p class="legend-note">仅显示可预约班次，核对并确认挂号后才会扣号。</p>
 
-    <div class="period-filter">
-      <span class="filter-label">出诊午别</span>
-      <div class="filter-options" role="group" aria-label="出诊午别筛选">
+    <div class="period-filter surface">
+      <span class="filter-label">出诊时段</span>
+      <div class="filter-options" role="group" aria-label="出诊时段筛选">
         <button v-for="option in filterOptions" :key="option.value" type="button"
           :aria-pressed="filter === option.value" :disabled="disabled || deptEmpty"
           @click="setFilter(option.value)">{{ option.label }}</button>
       </div>
-      <span class="filter-count" role="status" aria-live="polite">
-        <template v-if="busy">正在更新号源…</template>
-        <template v-else-if="deptEmpty">本科室无可用号源</template>
-        <template v-else-if="filterEmpty">当前筛选无匹配号源</template>
-        <template v-else>当前日期显示 {{ options.length }} 个号源 · 本科室共 {{ slots.length }} 个</template>
+      <span v-if="options.length" class="filter-count" role="status">
+        当前日期显示 {{ options.length }} 个号源 · 本科室共 {{ slots.length }} 个
       </span>
     </div>
 
-    <div v-if="busy" class="status-banner is-submitting" role="status" aria-live="polite">
+    <div v-if="busy && !needsSync" class="status-banner is-submitting" role="status">
       <Clock />
-      <div>
-        <strong>正在更新排班</strong>
-        <p>正在向服务端获取当前科室最新号源或提交所选班次，请稍候，请勿重复点击；查询与刷新不会占用名额。</p>
-      </div>
+      <strong>正在更新排班，请稍候。</strong>
     </div>
-    <div v-else-if="deptEmpty" class="status-banner is-sync" role="status" aria-live="polite">
-      <WarningFilled />
-      <div>
-        <strong>本科室近期暂无可用号源</strong>
-        <p>可点击“刷新号源”重新查询，或“重新选科”改选其他有效科室。刷新号源不会占用名额，也不会提交挂号。</p>
+    <div v-if="deptEmpty || filterEmpty" class="empty-panel surface">
+      <div v-if="!busy" class="status-banner is-sync" role="status">
+        <WarningFilled />
+        <div v-if="deptEmpty">
+          <strong>本科室近期暂无可用号源</strong>
+          <p>请稍后刷新，或选择其他科室。</p>
+        </div>
+        <div v-else>
+          <strong>当前筛选条件下暂无号源</strong>
+          <p>当前筛选为“{{ filterLabel }}”，本科室共有 {{ slots.length }} 个号源可在其他时段预约。</p>
+        </div>
       </div>
-    </div>
-    <div v-else-if="filterEmpty" class="status-banner is-sync" role="status" aria-live="polite">
-      <WarningFilled />
-      <div>
-        <strong>当前筛选条件下暂无号源</strong>
-        <p>当前筛选为“{{ filterLabel }}”，本科室共有 {{ slots.length }} 个号源分布在其他时段。可清除筛选查看全部号源，也可刷新号源或改选其他科室。</p>
-      </div>
-    </div>
-
-    <div v-if="deptEmpty" class="empty-panel" role="status">
-      <p class="empty">近期暂无可用号源。请稍后刷新，或重新选择科室。</p>
       <div class="empty-actions">
-        <button type="button" class="secondary" :disabled="disabled" @click="requestRefresh"><Refresh />再次刷新号源</button>
+        <button v-if="filterEmpty" type="button" class="primary" :disabled="disabled" @click="clearFilter">清除筛选</button>
+        <button type="button" :class="deptEmpty ? 'primary' : 'secondary'" :disabled="disabled" @click="requestRefresh"><Refresh />再次刷新号源</button>
         <button type="button" class="secondary" :disabled="disabled" @click="requestBack"><ArrowLeft />改选其他科室</button>
       </div>
     </div>
-    <div v-else-if="filterEmpty" class="empty-panel" role="status">
-      <p class="empty">当前筛选（{{ filterLabel }}）条件下暂无号源。清除筛选可查看本科室全部 {{ slots.length }} 个号源。</p>
-      <div class="empty-actions">
-        <button type="button" class="primary" :disabled="disabled" @click="clearFilter">清除筛选</button>
-        <button type="button" class="secondary" :disabled="disabled" @click="requestRefresh"><Refresh />再次刷新号源</button>
-        <button type="button" class="secondary" :disabled="disabled" @click="requestBack"><ArrowLeft />改选其他科室</button>
-      </div>
-    </div>
-
     <div v-else class="schedule">
       <div class="dates" role="group" aria-label="出诊日期">
         <button v-for="date in dates" :key="date" type="button" :aria-pressed="current === date"
@@ -215,72 +197,11 @@ const statusBadge = computed(() => {
   </section>
 </template>
 <style scoped>
-.schedule-nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
 .nav-links {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 18px;
-}
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  padding: 0 12px;
-  border-radius: 999px;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.status-pill.is-pending {
-  color: #2c4a76;
-  background: #eaf1ff;
-}
-.status-pill.is-submitting {
-  color: var(--blue);
-  background: #dceaff;
-}
-.status-pill.is-sync {
-  color: #973715;
-  background: #fff1e8;
-}
-.status-banner {
-  margin-top: 18px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  font-size: 14px;
-  line-height: 1.6;
-}
-.status-banner svg {
-  margin-top: 3px;
-}
-.status-banner strong {
-  display: block;
-  font-size: 15px;
-}
-.status-banner p {
-  margin-top: 4px;
-  font-size: 14px;
-  color: inherit;
-}
-.status-banner.is-submitting {
-  color: #1c4ba8;
-  background: #edf4ff;
-  border: 1px solid #c7ddff;
-}
-.status-banner.is-sync {
-  color: #973715;
-  background: #fff3eb;
-  border: 1px solid #f7cfb8;
 }
 .legend-note {
   margin-top: 10px;
@@ -292,12 +213,8 @@ const statusBadge = computed(() => {
   align-items: center;
   flex-wrap: wrap;
   gap: 10px 14px;
-  margin-top: 20px;
+  margin-top: var(--section-gap);
   padding: 12px 16px;
-  border-radius: 14px;
-  background: #fff;
-  border: 1px solid var(--line);
-  box-shadow: 0 3px 12px #3e689806;
 }
 .filter-label {
   font-size: 13px;
@@ -323,7 +240,7 @@ const statusBadge = computed(() => {
 .filter-options button[aria-pressed="true"] {
   background: #fff;
   color: var(--blue);
-  box-shadow: 0 2px 8px #1d69dc1a;
+  box-shadow: inset 0 0 0 1px #b5cffd, 0 2px 8px #1d69dc1a;
 }
 .filter-options button:not([aria-pressed="true"]):hover:not(:disabled) {
   color: var(--blue);
@@ -334,17 +251,10 @@ const statusBadge = computed(() => {
   color: var(--muted);
 }
 .empty-panel {
-  margin-top: 28px;
-  padding: 34px 24px;
-  border-radius: 20px;
-  background: #fff;
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow);
-  text-align: center;
+  margin-top: var(--section-gap);
+  padding: 18px;
 }
-.empty-panel .empty {
-  padding: 0;
-}
+.empty-panel .status-banner { margin-top: 0 }
 .empty-actions {
   display: flex;
   justify-content: center;
@@ -352,22 +262,12 @@ const statusBadge = computed(() => {
   gap: 10px;
   margin-top: 18px;
 }
-.empty-actions .primary,
-.empty-actions .secondary {
-  min-height: 40px;
-  padding: 0 16px;
-  font-size: 14px;
-  border-radius: 10px;
-}
 .slot-meta {
   margin-top: 4px;
   font-size: 13px;
   color: #5b7191;
 }
 @media (max-width: 640px) {
-  .schedule-nav {
-    align-items: flex-start;
-  }
   .period-filter {
     padding: 10px 12px;
     gap: 8px 10px;
@@ -382,17 +282,7 @@ const statusBadge = computed(() => {
     margin-left: 0;
     width: 100%;
   }
-  .status-banner {
-    padding: 12px 14px;
-    font-size: 13px;
-  }
-  .status-banner p {
-    font-size: 13px;
-  }
-  .empty-panel {
-    padding: 24px 16px;
-    border-radius: 16px;
-  }
+  .empty-panel { padding: 14px }
   .empty-actions {
     flex-direction: column;
   }
