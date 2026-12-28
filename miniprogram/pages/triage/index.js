@@ -5,7 +5,7 @@ const { startView, addTurn, render, receiptText } = require('../../lib/view')
 
 function newSession() {
   return {
-    token: '', state: null, task: null, pending: '', error: '', needsSync: false,
+    token: '', state: null, task: null, pending: '', error: '', needsSync: false, needsManualCheck: false,
     backStep: 0, history: [], alternate: false, draft: '', retryText: '', period: '全部', date: '',
   }
 }
@@ -65,7 +65,7 @@ async function change(page, session, action, fields) {
 
 async function run(page, action, fields = {}) {
   const s = page.session
-  if (!s || s.pending || (s.needsSync && action !== 'state')) return
+  if (!s || s.pending || s.needsManualCheck || (s.needsSync && action !== 'state')) return
   s.pending = action
   s.error = ''
   update(page)
@@ -93,9 +93,11 @@ async function run(page, action, fields = {}) {
     }
     if (page.session !== s) return
     if (err.status === 401) {
-      const uncertain = action === 'confirm' || s.needsSync
-      Object.assign(s, newSession())
-      s.error = uncertain ? '会话已过期。请先联系维护者核对挂号结果，避免重复挂号。' : '会话已过期，请重新开始导诊。'
+      const needsManualCheck = action === 'confirm' || (s.needsSync && page.data.step === 4)
+      Object.assign(s, newSession(), { needsManualCheck })
+      s.error = needsManualCheck
+        ? '会话已过期，挂号可能已成功。请先联系维护者核对挂号结果，避免重复挂号。'
+        : '会话已过期，请重新开始导诊。'
     } else if (action === 'confirm' || action === 'state' || s.needsSync) {
       s.needsSync = true
       s.error = '暂时无法确认最新状态，请先核对，避免重复提交。'
@@ -144,6 +146,11 @@ Page({
   },
   connect() {
     if (!this.data.phase) return run(this, 'sessions')
+  },
+  restartAfterCheck() {
+    if (!this.session || !this.session.needsManualCheck) return
+    this.session.needsManualCheck = false
+    return this.connect()
   },
   help() {
     wx.showModal({

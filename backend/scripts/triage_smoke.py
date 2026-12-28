@@ -1,4 +1,4 @@
-"""Codex 辅助实现。对运行中的本机模型和独立教学库进行一次真实的模拟挂号。"""
+"""Codex 辅助实现。对后端当前配置的真实模型和独立教学库进行一次真实的模拟挂号。"""
 
 import json
 from http.client import HTTPConnection

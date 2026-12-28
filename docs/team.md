@@ -6,7 +6,7 @@
 
 | 人员 | 工单 | 主要文件 | 要交付和演示的内容 |
 | --- | --- | --- | --- |
-| D1 | [T01](https://github.com/vukencc/neu-his/issues/1) | backend/、frontend/src 的共享请求与会话、文档 | 四步状态管理、本机大模型、有效排班、Tool Calling 白名单、确认校验、并发扣号、事务回滚和可复现启动 |
+| D1 | [T01](https://github.com/vukencc/neu-his/issues/1) | backend/、frontend/src 的共享请求与会话、文档 | 四步状态管理、本地与云端模型配置、有效排班、Tool Calling 白名单、确认校验、并发扣号、事务回滚和可复现启动 |
 | D2 | [T04](https://github.com/vukencc/neu-his/issues/4) | frontend/src/features/intake/ | 补齐问询体验和可访问性。复现逐轮输入、一次提供多项、缺项追问、错误后重试、紧急中止。只展示必要摘要 |
 | D3 | [T05](https://github.com/vukencc/neu-his/issues/5) | frontend/src/features/department/ | 解释推荐依据，明确区分推荐科室和用户选择。完善改选、切换与无效推荐恢复，保证旧医生列表被清除 |
 | D4 | [T06](https://github.com/vukencc/neu-his/issues/6) | frontend/src/features/doctors/ | 做好按日期、午别筛选和排班刷新。核对专长、可预约时段、余号和费用，保留模型排序，处理无号和请求乱序 |

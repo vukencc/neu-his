@@ -22,7 +22,8 @@
 
 1. 首次部署按[数据库初始化步骤](docs/schedule.md#mysql-初始化)准备专用库和运行账号，已有同结构的库不要重复导入。
 2. 按[后端配置](backend/README.md#数据库连接)在启动后端的终端设置 `DB_PASSWORD`。默认访问 `127.0.0.1:3306/neu_his`，账号为 `neu_his`。
-3. 按[模型启动说明](docs/model.md)启动支持原生工具调用的本机模型，默认端口为 18089。在仓库根目录执行以下命令。
+3. 选择[本地模型或云端 API](docs/model.md)。默认连接本机 `127.0.0.1:18089` 的 `his-local`。切换模型时，在仓库根目录运行 `python3 backend/scripts/configure_ai.py`，按提示填写模式、Base URL、模型名称和 API Key。云端无需启动本机模型。配置只保存在后端主机，三端共用。
+4. 在仓库根目录执行以下命令。修改模型配置后重新启动后端即可，不需要重建网页或小程序。
 
 ```sh
 (cd backend && mvn -B verify && java -Dserver.address=127.0.0.1 -jar target/his-service.jar)

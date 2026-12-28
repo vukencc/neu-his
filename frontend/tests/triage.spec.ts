@@ -180,14 +180,57 @@ it('模型不可用时显示重试，成功重连后由服务器开始问询', a
   expect(root.querySelector('textarea')).not.toBeNull()
 })
 
-it('会话失效后清空当前预约，再次创建会话不发送旧凭据', async () => {
+it.each(['直接过期', '冲突补查', '响应丢失后多次核验'])('确认时%s且会话失效，先提醒人工核对，禁止自动重连或重放', async cause => {
   await toReview()
+  if (cause === '冲突补查') reject(409)
+  if (cause === '响应丢失后多次核验') {
+    request.mockRejectedValueOnce(new Error('offline'))
+    reject(503)
+  }
   reject(401)
   reply(fresh)
   await click('确认模拟挂号')
+  if (cause === '响应丢失后多次核验') await click('核对最新状态', '核对最新状态')
   expect(root.textContent).toContain('会话已过期')
   expect(root.textContent).not.toContain('模拟林沐')
+  expect(root.querySelector('[role="alert"]')?.textContent).toContain('请先联系维护者核对挂号结果，避免重复挂号')
+  expect(root.textContent).not.toContain('重新连接')
+  expect(root.querySelector('.confirm, textarea')).toBeNull()
+  globalThis.dispatchEvent(new Event('pagehide'))
+  globalThis.dispatchEvent(new Event('pageshow'))
+  await settle()
+  expect(request.mock.calls.filter(([c]) => c.url.endsWith('/sessions'))).toHaveLength(1)
+  expect(request.mock.calls.filter(([c]) => c.url.endsWith('/confirm'))).toHaveLength(1)
+  await click('已核对结果，重新导诊')
+  expect(request.mock.calls.at(-1)?.[0].url).toBe('/api/v1/triage/sessions')
+  expect(request.mock.calls.at(-1)?.[0].headers).not.toHaveProperty('Authorization')
+  expect(root.querySelector('textarea')).not.toBeNull()
+})
+
+it('确认尚未返回时离开再恢复页面，仍先核对挂号结果', async () => {
+  await toReview()
+  let release!: (result: unknown) => void
+  request.mockReturnValueOnce(new Promise(resolve => { release = resolve }))
+  await click('确认模拟挂号')
+  globalThis.dispatchEvent(new Event('pagehide'))
+  globalThis.dispatchEvent(new Event('pageshow'))
+  release({ data: booked })
+  await settle()
+  expect(root.textContent).toContain('请先联系维护者')
+  expect(root.textContent).not.toContain('模拟挂号成功')
+  expect(request).toHaveBeenCalledTimes(7)
+})
+
+it('重选医生时发生冲突并过期，未提交过确认可直接重连', async () => {
+  await toReview()
+  reject(409)
+  reject(401)
+  reply(fresh)
+  await click('重选医生', '刷新号源')
+  expect(root.textContent).toContain('会话已过期，请重新开始导诊')
+  expect(root.textContent).not.toContain('核对挂号结果')
   await click('重新连接')
+  expect(root.querySelector('textarea')).not.toBeNull()
   expect(request.mock.calls.at(-1)?.[0].headers).not.toHaveProperty('Authorization')
 })
 

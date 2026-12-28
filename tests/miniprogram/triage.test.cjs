@@ -329,24 +329,41 @@ test('改选后不能用其他科室的排班覆盖界面，刷新时也不得�
   assert.equal(app.data.step, 3)
 })
 
-test('会话过期清除原预约，重新连接不发送旧凭据', async () => {
-  const app = await toReview({ statusCode: 401 }, session())
-  await app.act('confirm')
+test('重选医生时发生冲突并过期，未提交过确认可直接重连', async () => {
+  const app = await toReview({ statusCode: 409 }, { statusCode: 401 }, session())
+  await app.act('back')
+  await app.act('refresh')
   assert.ok(!app.data.phase && !app.data.canConfirm && !app.data.details)
+  assert.ok(!app.data.needsManualCheck)
+  assert.match(app.data.error, /会话已过期，请重新开始导诊/)
   await app.act('connect')
   assert.equal(app.data.phase, 'ASKING')
   assert.ok(!app.calls.at(-1).header?.Authorization)
 })
 
-test('丢失确认响应且补查时会话已过期，提示核对且不能重放确认', async () => {
-  const app = await toReview(null, { statusCode: 401 })
-  await app.act('confirm')
-  await app.act('sync')
-  assert.ok(!app.data.phase && !app.data.needsSync && !app.data.receiptNumber)
-  assert.match(app.data.error, /核对/)
-  await app.act('confirm')
-  assert.equal(app.calls.filter(call => call.path === 'confirm').length, 1)
-})
+for (const [reason, beforeExpiry] of [
+  ['直接过期', []], ['冲突补查', [{ statusCode: 409 }]], ['响应丢失后多次核验', [null, { statusCode: 503 }]],
+]) {
+  test('确认时' + reason + '且会话失效，明确核对后方可重开', async () => {
+    const app = await toReview(...beforeExpiry, { statusCode: 401 }, session())
+    await app.act('confirm')
+    if (beforeExpiry[0] === null) {
+      await app.act('sync')
+      await app.act('sync')
+    }
+    assert.ok(!app.data.phase && !app.data.needsSync && !app.data.receiptNumber && !app.data.details)
+    assert.ok(app.data.needsManualCheck && !app.data.canConfirm)
+    assert.match(app.data.error, /请先联系维护者核对挂号结果，避免重复挂号/)
+    for (const action of ['confirm', 'sync', 'back', 'restart', 'connect']) await app.act(action)
+    assert.equal(app.calls.length, 7 + beforeExpiry.length)
+    assert.equal(app.calls.filter(call => call.path === 'confirm').length, 1)
+    await app.act('restartAfterCheck')
+    assert.equal(app.calls.at(-1).path, 'sessions')
+    assert.ok(!app.calls.at(-1).header?.Authorization)
+    assert.equal(app.data.phase, 'ASKING')
+    assert.ok(!app.data.needsManualCheck && !app.data.error)
+  })
+}
 
 test('紧急信息进入终止页，取消重开保留当前会话，确认重开先删除旧会话', async () => {
   const urgent = { ...initial, phase: 'URGENT', revision: 1, question: '教学紧急提示' }

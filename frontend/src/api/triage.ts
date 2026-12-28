@@ -60,12 +60,17 @@ export function useTriage() {
   const pending = ref<Operation>()
   const error = ref('')
   const needsSync = ref(false)
+  const needsManualCheck = ref(false)
   const previous = ref<2 | 3>()
-  const step = computed(() => previous.value ?? (state.value ? phases[state.value.phase] : 1))
+  const step = computed(() => needsManualCheck.value ? 4 : previous.value ?? (state.value ? phases[state.value.phase] : 1))
   let token = ''
   let controller = new globalThis.AbortController()
 
   function clear() {
+    // 确认可能已写入。清空凭据前保留核验提示，页面从浏览器缓存恢复时也不能自动重开。
+    if (step.value === 4 && (pending.value === 'confirm' || pending.value === 'state' || needsSync.value)) {
+      needsManualCheck.value = true
+    }
     controller.abort()
     controller = new globalThis.AbortController()
     token = ''
@@ -76,11 +81,11 @@ export function useTriage() {
 
   function expired() {
     clear()
-    error.value = '会话已过期，请重新开始导诊。'
+    if (!needsManualCheck.value) error.value = '会话已过期，请重新开始导诊。'
   }
 
   async function run(op: Operation, fields: Record<string, string | number | boolean> = {}) {
-    if (pending.value || (needsSync.value && !['state', 'reset'].includes(op))) return
+    if (pending.value || needsManualCheck.value || (needsSync.value && op !== 'state')) return
     const { signal } = controller
     pending.value = op
     error.value = ''
@@ -176,6 +181,11 @@ export function useTriage() {
   }
 
   const start = () => run('sessions')
+  function restartAfterCheck() {
+    if (!needsManualCheck.value) return
+    needsManualCheck.value = false
+    return start()
+  }
   const resume = () => { if (!token && !pending.value) start() }
   onMounted(() => {
     globalThis.addEventListener('pagehide', clear)
@@ -188,5 +198,5 @@ export function useTriage() {
     clear()
   })
 
-  return { state, step, pending, error, needsSync, run, confirmBooking, back }
+  return { state, step, pending, error, needsSync, needsManualCheck, restartAfterCheck, run, confirmBooking, back }
 }

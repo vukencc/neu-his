@@ -5,8 +5,10 @@ info:
   version: 1.0.0
   description: |
     仅供实训。请勿发送姓名、证件、联系方式等个人信息。
+    本地模型和云端 API 共用此接口。模型地址、名称和密钥仅在后端配置。
     先创建会话，随后使用响应 token 和最新 revision。每次成功后以服务端返回的完整状态为准。
     示例中的时间、科室和排班号仅解释字段，操作时请从本次响应取值。
+    结果未知且会话已失效时，先联系维护者核对挂号结果。
     遇到 409 或确认请求超时，先读取当前状态。已挂号时展示原回执，仍待确认时才可重试同一确认。
 servers:
   - url: http://127.0.0.1:8080
@@ -421,17 +423,17 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
           example: { code: MODEL_INVALID, message: 模型返回内容无效，请重试。 }
     ModelOffline:
-      description: 推理服务不可用，请检查本机模型。
+      description: 推理服务不可用，请检查后端配置及推理服务。
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
-          example: { code: MODEL_OFFLINE, message: 本机分诊模型暂不可用，请检查服务后重试。 }
+          example: { code: MODEL_OFFLINE, message: 分诊模型暂不可用，请检查服务后重试。 }
     ModelTimeout:
       description: 推理服务超时，请稍后重试。若处于确认环节，先读取当前会话。
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
-          example: { code: MODEL_TIMEOUT, message: 本机分诊模型响应超时，请稍后重试。 }
+          example: { code: MODEL_TIMEOUT, message: 分诊模型响应超时，请稍后重试。 }
 
   examples:
     Asking:

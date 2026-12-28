@@ -30,7 +30,14 @@
   </view>
 
   <view class="main {{!phase || (phase === 'ASKING' && !hasInfo) ? 'welcome' : ''}}">
-    <view wx:if="{{!phase}}" class="center">
+    <view wx:if="{{needsManualCheck}}" class="urgent center">
+      <icon type="warn" color="#db5a37" size="50" />
+      <view class="title">挂号结果待核验</view>
+      <view class="lead">{{error}}</view>
+      <button class="btn secondary action" bindtap="restartAfterCheck">已核对结果，重新导诊</button>
+    </view>
+
+    <view wx:elif="{{!phase}}" class="center">
       <image class="mascot" src="/assets/assistant.svg" mode="aspectFit" />
       <view class="greeting">您好，我是<text class="accent">云诊助手</text></view>
       <view wx:if="{{pending}}" class="lead loading">正在连接 AI 导诊助手…</view>
