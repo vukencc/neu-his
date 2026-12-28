@@ -45,14 +45,14 @@ class TriageApiTest {
         db.update("DELETE FROM triage_booking");
         db.update("UPDATE triage_doctor SET enabled=1");
         db.update("UPDATE triage_slot SET remaining=4, enabled=1");
-        when(model.question("", "")).thenReturn("主要哪里不舒服？");
-        when(model.question("咳嗽", "")).thenReturn("持续多久？");
-        when(model.question("咳嗽", "3天")).thenReturn("有其他症状吗？");
-        when(model.recommend("咳嗽", "3天", "没有")).thenReturn(1L);
+        when(model.question(eq(""), eq(""), any(UUID.class))).thenReturn("主要哪里不舒服？");
+        when(model.question(eq("咳嗽"), eq(""), any(UUID.class))).thenReturn("持续多久？");
+        when(model.question(eq("咳嗽"), eq("3天"), any(UUID.class))).thenReturn("有其他症状吗？");
+        when(model.recommend(eq("咳嗽"), eq("3天"), eq("没有"), any(UUID.class))).thenReturn(1L);
         // 较远的班次优先，使测试不受当天开诊时刻影响，并验证返回顺序来自模型。
-        when(model.rank(anyString(), anyString(), anyString(), anyList()))
+        when(model.rank(anyString(), anyString(), anyString(), anyList(), any(UUID.class)))
                 .thenAnswer(call -> rankByDate(call.getArgument(3)));
-        when(model.bookingTool(anyLong())).thenReturn("test-tool-call");
+        when(model.bookingTool(anyLong(), any(UUID.class))).thenReturn("test-tool-call");
     }
 
     private static List<Long> rankByDate(List<Slot> candidates) {
@@ -60,11 +60,25 @@ class TriageApiTest {
     }
 
     @Test
+    void modelConversationIsStableWithinOneSessionAndPrivateAcrossSessions() throws Exception {
+        var first = start();
+        var second = start();
+        var ids = org.mockito.ArgumentCaptor.forClass(UUID.class);
+        verify(model, times(2)).question(eq(""), eq(""), ids.capture());
+        var id = ids.getAllValues().get(0);
+        assertThat(ids.getAllValues()).doesNotHaveDuplicates();
+        var result = send(first, 0, FULL);
+        verify(model).recommend(eq("咳嗽"), eq("3天"), eq("没有"), eq(id));
+        assertThat(result.toString()).doesNotContain(id.toString(), first, second);
+        assertThat(state(second).path("revision").asInt()).isZero();
+    }
+
+    @Test
     void startRejectsExtraFieldsAndReturnsNoSessionWhenQuestionFails() throws Exception {
         postBody(null, "/sessions", Map.of("departmentId", 1), 400);
         postBody(null, "/sessions", "[]", 400);
         verifyNoInteractions(model);
-        when(model.question("", "")).thenThrow(new TriageProblem(503, "MODEL_OFFLINE", "模型暂不可用"))
+        when(model.question(eq(""), eq(""), any(UUID.class))).thenThrow(new TriageProblem(503, "MODEL_OFFLINE", "模型暂不可用"))
                 .thenReturn("主要哪里不舒服？");
         var failed = postBody(null, "/sessions", Map.of(), 503);
         error(failed, "MODEL_OFFLINE");
@@ -83,7 +97,7 @@ class TriageApiTest {
         var empty = selectDepartment(key, 1, 1);
         phase(empty, "CHOOSING", 2);
         assertThat(empty.path("slots").size()).isZero();
-        verify(model, never()).rank(anyString(), anyString(), anyString(), anyList());
+        verify(model, never()).rank(anyString(), anyString(), anyString(), anyList(), any(UUID.class));
         error(postBody(key, "/slots/select", Map.of("revision", 2, "slotId", 1), 400), "INVALID_SLOT");
         assertThat(state(key)).isEqualTo(empty);
         var other = selectDepartment(key, 2, 2);
@@ -120,7 +134,7 @@ class TriageApiTest {
         assertThat(pending.path("receipt").isNull()).isTrue();
         assertThat(remaining(id)).isEqualTo(before);
         assertThat(bookings()).isZero();
-        verify(model, never()).bookingTool(anyLong());
+        verify(model, never()).bookingTool(anyLong(), any(UUID.class));
 
         var booked = confirm(key, pending, 200);
         phase(booked, "BOOKED", 6);
@@ -133,7 +147,7 @@ class TriageApiTest {
         }
         assertThat(confirm(key, pending, 200)).isEqualTo(booked);
         assertThat(state(key)).isEqualTo(booked);
-        verify(model, times(1)).bookingTool(id);
+        verify(model, times(1)).bookingTool(eq(id), any(UUID.class));
         perform(key, delete(BASE + "/sessions/current"), 204);
         error(perform(key, get(BASE + "/state"), 401), "SESSION_EXPIRED");
         assertThat(bookings()).isOne();
@@ -173,7 +187,7 @@ class TriageApiTest {
         assertThat(changed.path("confirmationId").isNull()).isTrue();
         assertThat(changed.path("selected").isNull()).isTrue();
         error(confirm(a, reselected, 409), "BAD_CONFIRMATION");
-        verify(model, never()).bookingTool(anyLong());
+        verify(model, never()).bookingTool(anyLong(), any(UUID.class));
         assertThat(bookings()).isZero();
         phase(confirm(b, pendingB, 200), "BOOKED", 4);
         assertThat(state(a)).isEqualTo(changed);
@@ -195,14 +209,14 @@ class TriageApiTest {
         error(postBody(key, "/messages", Map.of("revision", 1, "text", FULL), 409), "STALE_REVISION");
         error(postBody(key, "/departments/select", Map.of("revision", 0, "departmentId", 1), 409), "INVALID_PHASE");
         assertThat(state(key)).isEqualTo(original);
-        verify(model, only()).question("", "");
+        verify(model, only()).question(eq(""), eq(""), any(UUID.class));
         phase(send(key, 0, "咳嗽" + "啊".repeat(198)), "ASKING", 1);
     }
 
     @Test
     void denialOfOneSymptomDoesNotEndTheInterviewOrAnswerForAllOthers() throws Exception {
         for (var denial : List.of("没有胸痛", "无胸口疼", "否认呼吸困难", "不伴有胸痛", "未出现抽搐",
-                "没有胸痛，也没有呼吸困难")) {
+                "没有胸痛，也没有呼吸困难", "否认胸痛和呼吸困难", "无发热、胸痛。")) {
             var key = start();
             var next = send(key, 0, "咳嗽3天，" + denial);
             phase(next, "ASKING", 1);
@@ -213,8 +227,8 @@ class TriageApiTest {
 
     @Test
     void deniedSymptomsAreNotSentAsTheChiefComplaintOrAnAccompanyingSymptom() throws Exception {
-        when(model.question("牙痛", "3天")).thenReturn("有其他症状吗？");
-        when(model.recommend("牙痛", "3天", "没有")).thenReturn(6L);
+        when(model.question(eq("牙痛"), eq("3天"), any(UUID.class))).thenReturn("有其他症状吗？");
+        when(model.recommend(eq("牙痛"), eq("3天"), eq("没有"), any(UUID.class))).thenReturn(6L);
         for (var text : List.of("否认咳嗽，牙痛3天", "未出现发烧，牙疼3天", "牙痛3天，否认有咳嗽",
                 "不咳嗽，牙痛3天", "没有咳嗽，牙痛3天，不伴有发热")) {
             var key = start();
@@ -224,8 +238,8 @@ class TriageApiTest {
             assertThat(next.path("extra").asText()).isEmpty();
             assertThat(send(key, 1, "没有").at("/recommended/id").asLong()).isEqualTo(6);
         }
-        verify(model, times(5)).recommend("牙痛", "3天", "没有");
-        verify(model, never()).recommend(eq("咳嗽"), anyString(), anyString());
+        verify(model, times(5)).recommend(eq("牙痛"), eq("3天"), eq("没有"), any(UUID.class));
+        verify(model, never()).recommend(eq("咳嗽"), anyString(), anyString(), any(UUID.class));
         var key = start();
         error(postBody(key, "/messages", Map.of("revision", 0, "text", "否认咳嗽"), 400), "UNKNOWN_SYMPTOM");
         phase(state(key), "ASKING", 0);
@@ -234,10 +248,15 @@ class TriageApiTest {
     @Test
     void negationCannotHideAnotherUrgentMention() throws Exception {
         for (var text : List.of("没有胸痛但呼吸困难", "胸痛，无抽搐", "昨天没有胸痛，今天胸痛",
-                "不是没有胸痛", "不能否认胸痛")) {
-            phase(send(start(), 0, text), "URGENT", 1);
+                "不是没有胸痛", "不能否认胸痛", "咳嗽3天，无发热、胸痛持续加重",
+                "牙痛3天，否认抽搐和呼吸困难已持续2小时", "咳嗽3天，不能说没有胸痛和呼吸困难",
+                "咳嗽3天，无法确定没有胸痛和抽搐")) {
+            var key = start();
+            phase(send(key, 0, text), "URGENT", 1);
+            error(postBody(key, "/departments/select", Map.of("revision", 1, "departmentId", 1), 409),
+                    "INVALID_PHASE");
         }
-        verify(model, never()).recommend(anyString(), anyString(), anyString());
+        verify(model, never()).recommend(anyString(), anyString(), anyString(), any(UUID.class));
         assertThat(bookings()).isZero();
     }
 
@@ -253,7 +272,7 @@ class TriageApiTest {
         assertThat(stopped.path("slots").size()).isZero();
         error(postBody(key, "/messages", Map.of("revision", 1, "text", FULL), 409), "INVALID_PHASE");
         error(postBody(key, "/departments/select", Map.of("revision", 1, "departmentId", 1), 409), "INVALID_PHASE");
-        verify(model, only()).question("", "");
+        verify(model, only()).question(eq(""), eq(""), any(UUID.class));
         assertThat(bookings()).isZero();
     }
 
@@ -271,25 +290,25 @@ class TriageApiTest {
                 "STALE_REVISION");
         assertThat(state(key)).isEqualTo(pending);
         assertThat(bookings()).isZero();
-        verify(model, never()).bookingTool(anyLong());
+        verify(model, never()).bookingTool(anyLong(), any(UUID.class));
     }
 
     @Test
     void failedInferenceCanBeRetriedWithoutConsumingTheVersionOrSlot() throws Exception {
         var key = start();
-        when(model.recommend("咳嗽", "3天", "没有"))
+        when(model.recommend(eq("咳嗽"), eq("3天"), eq("没有"), any(UUID.class)))
                 .thenThrow(new TriageProblem(503, "MODEL_OFFLINE", "模型离线")).thenReturn(1L);
         error(postBody(key, "/messages", Map.of("revision", 0, "text", FULL), 503), "MODEL_OFFLINE");
         phase(state(key), "ASKING", 0);
         phase(send(key, 0, FULL), "RECOMMENDED", 1);
-        when(model.rank(anyString(), anyString(), anyString(), anyList())).thenReturn(List.of(-1L))
+        when(model.rank(anyString(), anyString(), anyString(), anyList(), any(UUID.class))).thenReturn(List.of(-1L))
                 .thenAnswer(call -> rankByDate(call.getArgument(3)));
         error(postBody(key, "/departments/select", Map.of("revision", 1, "departmentId", 1), 502), "MODEL_INVALID");
         phase(state(key), "RECOMMENDED", 1);
         var pending = selectFirst(key, selectDepartment(key, 1, 1));
         long id = pending.at("/selected/id").asLong();
         int before = remaining(id);
-        when(model.bookingTool(id)).thenThrow(new TriageProblem(504, "MODEL_TIMEOUT", "超时"))
+        when(model.bookingTool(eq(id), any(UUID.class))).thenThrow(new TriageProblem(504, "MODEL_TIMEOUT", "超时"))
                 .thenReturn("", "test-call");
         error(confirm(key, pending, 504), "MODEL_TIMEOUT");
         error(confirm(key, pending, 502), "MODEL_INVALID");

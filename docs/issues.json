@@ -1,7 +1,7 @@
 [
   {
     "title": "[T01] AI 导诊服务与预约工具",
-    "body": "主责 **D1** · AI 导诊 · P0\n\n负责四步接口、会话隔离、本机模型接入、排班数据、工具校验和挂号事务。提供前端可运行基线及联调样例。\n\n### 验收\n\n从虚构问询走到真实模型 tool_calls 和模拟挂号回执。模型离线、非法工具参数、重复确认和并发抢同一个号时不产生错误预约。\n\n对照 [接口契约](https://github.com/vukencc/neu-his/blob/main/docs/api.md) 与 [分工](https://github.com/vukencc/neu-his/blob/main/docs/team.md)。仅使用虚构样例，在 PR 说明复现步骤、实际结果与未验证项。",
+    "body": "主责 **D1** · AI 导诊 · P0\n\n负责四步接口、会话隔离、本地与云端模型接入、排班数据、工具校验和挂号事务。提供前端可运行基线及联调样例。\n\n### 验收\n\n从虚构问询走到真实模型 tool_calls 和模拟挂号回执。模型离线、非法工具参数、重复确认和并发抢同一个号时不产生错误预约。\n\n对照 [接口契约](https://github.com/vukencc/neu-his/blob/main/docs/api.md) 与 [分工](https://github.com/vukencc/neu-his/blob/main/docs/team.md)。仅使用虚构样例，在 PR 说明复现步骤、实际结果与未验证项。",
     "owner": "D1",
     "priority": "P0"
   },

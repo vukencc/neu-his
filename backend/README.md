@@ -14,9 +14,15 @@ Java 17、Spring Boot 3.5、MyBatis。默认使用 MySQL 8.4。以下命令从 `
 
 可通过 IDE 运行配置或本机私有配置文件提供凭据。下面的 Bash 示例在子进程内读取口令，终端不回显输入，也不会将口令写入命令历史。
 
+## 三端共用的模型配置
+
+运行 `python3 scripts/configure_ai.py` 选择 `local`、`cloud` 或 `reset`。脚本把配置写到当前用户的 `~/.config/neu-his/model.properties`，输入密钥时不回显。只在后端主机执行，使用运行 Java 的同一系统账号。也可通过环境变量一次提供 `HIS_AI_MODE`、`HIS_AI_BASE_URL`、`HIS_AI_MODEL` 和 `HIS_AI_API_KEY`。注意避免环境变量和配置文件混用。详见[配置顺序与接入要求](../docs/model.md)。
+
+配置由 [ModelSettings](src/main/java/org/openhis/triage/model/ModelSettings.java) 在启动时校验。切换前先核对未完成的挂号，重启会使旧会话失效。模型配置不进入 MySQL 或导诊响应。Web 与微信小程序只需连接同一后端。
+
 ## 本机演示
 
-1. 按照[模型说明](../docs/model.md)启动支持 JSON Schema 和原生 `tool_calls` 的本机推理服务，默认监听 `127.0.0.1:18089`。
+1. 本地模式按[模型说明](../docs/model.md)启动推理服务，云端模式确认已配置支持 JSON Schema 和原生 `tool_calls` 的兼容接口。
 2. 构建后启动服务。已通过环境变量提供口令时，可直接运行代码块中的 `java` 命令。
 
 ```bash
@@ -55,4 +61,4 @@ H2 依赖只在测试类路径上。[测试配置](src/test/resources/applicatio
 
 ## 复测
 
-在本机模型已启动时运行 `HIS_AI_LIVE=true mvn -B verify` 包含真实模型测试。普通构建使用本地 HTTP 测试服务和模型替身验证错误、参数及事务，跳过依赖权重的测试。[联调记录](../docs/verification.md)区分了各项检查的环境与范围。
+在本机模型已启动时运行 `HIS_AI_LIVE=true mvn -B verify` 包含真实模型测试。运行 `python3 scripts/test_configure_ai.py` 验证配置向导。普通构建使用本地 HTTP 测试服务和模型替身验证错误、参数及事务，跳过依赖权重的测试。[联调记录](../docs/verification.md)区分了各项检查的环境与范围。

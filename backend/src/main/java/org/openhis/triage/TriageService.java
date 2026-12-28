@@ -28,7 +28,10 @@ class TriageService {
         this.schedule=schedule;
     }
 
-    Start start() { return sessions.create(model.question("","")); }
+    Start start() {
+        var s = new Session();
+        return sessions.create(s, model.question("", "", s.modelConversation));
+    }
 
     State message(String auth,int revision,String text) {
         return sessions.use(auth,s -> {
@@ -39,11 +42,11 @@ class TriageService {
             }
             var next=s.answers.answer(line);
             if (!next.ready()) {
-                String question=model.question(next.symptom(),next.duration());
+                String question=model.question(next.symptom(),next.duration(), s.modelConversation);
                 s.answers=next;
                 return s.move(ASKING,question);
             }
-            long id=model.recommend(next.symptom(),next.duration(),next.extra());
+            long id=model.recommend(next.symptom(),next.duration(),next.extra(), s.modelConversation);
             var current=List.copyOf(catalog.listActive());
             var recommended=current.stream().filter(d -> d.id()==id).findFirst()
                     .orElseThrow(() -> new TriageProblem(502,"MODEL_INVALID","推荐科室暂不可用，请重试"));
@@ -61,7 +64,7 @@ class TriageService {
                     .orElseThrow(() -> new TriageProblem(400,"INVALID_DEPARTMENT","请选择列表中的科室"));
             List<Slot> available=schedule.available(id);
             var a=s.answers;
-            List<Long> ranked=available.isEmpty()?List.of():model.rank(a.symptom(),a.duration(),a.extra(),available);
+            List<Long> ranked=available.isEmpty()?List.of():model.rank(a.symptom(),a.duration(),a.extra(),available, s.modelConversation);
             Map<Long,Slot> byId=available.stream().collect(Collectors.toMap(Slot::id,Function.identity()));
             if (ranked.size()!=byId.size() || !byId.keySet().equals(new HashSet<>(ranked)))
                 throw new TriageProblem(502,"MODEL_INVALID","排班结果无效，请刷新");
@@ -94,7 +97,7 @@ class TriageService {
             s.expect(revision,PENDING);
             var chosen=s.selected;
             // 严格解析模型原生 tool_calls，只有唯一允许的工具与指定班次匹配才执行。
-            String call=model.bookingTool(chosen.id());
+            String call=model.bookingTool(chosen.id(), s.modelConversation);
             if (call==null || call.isBlank()) throw new TriageProblem(502,"MODEL_INVALID","未收到有效的挂号调用");
             try {
                 s.receipt=schedule.book(s.owner,s.confirmation,s.department,chosen);

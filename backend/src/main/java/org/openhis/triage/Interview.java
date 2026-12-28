@@ -9,14 +9,9 @@ import static java.util.Map.entry;
 
 record Interview(String symptom, String duration, String extra) {
     static final Interview EMPTY = new Interview("","","");
-    // 所有症状共用同一规则。只处理紧邻的明确否定，不把双重否定当作排除依据。
-    private static final String NEGATION = "(?<denied>(?<!有|不|非|不是|无法|不能)"
-            + "(?:没有|没|无|不伴随?|否认有?|未见|未|不是|不)(?:出现|发生|过|伴随|伴有|有)?)?";
-    private static final Pattern URGENT = Pattern.compile(NEGATION
-            + "(?:胸痛|胸口[疼痛]|呼吸困难|喘不上气|昏迷|抽搐|意识丧失|失去意识|大出血)");
+    private static final Pattern URGENT = Pattern.compile(
+            "胸痛|胸口[疼痛]|呼吸困难|喘不上气|昏迷|抽搐|意识丧失|失去意识|大出血");
     private static final Pattern PRIVATE = Pattern.compile("@|(?:[0-9][ -]*){7}|身份证|手机号|我叫|姓名|住址|电话");
-    private static final Pattern TIME = Pattern.compile(
-            "(?<![0-9])(?:[1-9][0-9]{0,2}|[半一二两三四五六七八九十百]{1,4})个?(?:分钟|小时|天|日|周|星期|月|年)|今天|昨天");
     private static final Map<String,String> ALIASES = Map.ofEntries(
             entry("咳嗽","咳嗽"),entry("干咳","咳嗽"),entry("咳痰","咳嗽"),entry("发烧","发热"),
             entry("发热","发热"),entry("头痛","头痛"),entry("头疼","头痛"),entry("腹痛","腹痛"),
@@ -27,8 +22,20 @@ record Interview(String symptom, String duration, String extra) {
             entry("眼痒","眼睛痒"),entry("眼痛","眼痛"),entry("眼睛疼","眼痛"),entry("眼睛痛","眼痛"),
             entry("牙痛","牙痛"),entry("牙疼","牙痛"),entry("牙龈肿痛","牙龈肿痛"),
             entry("扭伤","扭伤"),entry("崴脚","扭伤"),entry("关节痛","关节痛"),entry("关节疼","关节痛"));
-    private static final Pattern SIGNS = Pattern.compile(NEGATION
-            + "(?<label>" + String.join("|", ALIASES.keySet()) + ")");
+    private static final Pattern SIGNS = Pattern.compile(String.join("|", ALIASES.keySet()));
+    private static final String SIGN = "(?:" + URGENT.pattern() + "|" + SIGNS.pattern() + ")";
+    // 只有整段都是明确否认的症状列表，才把否定扩展到后续项。前有“不能说”
+    // 或后有“持续加重”等描述时，保留并列项供紧急中止规则单独检查。
+    private static final String BREAK = "[,，。.!！;；]";
+    private static final String MODIFIER = "(?:出现|发生|过|伴随|伴有|有)?";
+    private static final String DENIED_LIST = "(?:^|(?<=" + BREAK + "))"
+            + "(?:没有|无|否认有?|不伴随?|未见)" + MODIFIER + SIGN
+            + "(?:(?:、|和|及|以及|与|或|或者)" + SIGN + ")+(?=$|" + BREAK + ")";
+    private static final String DENIED_ONE =
+            "(?<!有|没|无|非|不是|否认|是否|排除)"
+            + "(?<!(?:不|未|不能|无法|难以|不敢)(?:说|确认|确定|保证|证明|判断)?)"
+            + "(?:没有|没|无|不伴随?|否认有?|未见|未|不是|不)" + MODIFIER + SIGN;
+    private static final Pattern DENIED = Pattern.compile(DENIED_LIST + "|" + DENIED_ONE);
     private static final Pattern NONE = Pattern.compile("^(没有|无|没|否|没有了|都没有)[。.!！]?$|无其他|没有其[他它]|没有伴随|无伴随");
 
     static String clean(String text) {
@@ -37,26 +44,18 @@ record Interview(String symptom, String duration, String extra) {
         return Normalizer.normalize(text, Normalizer.Form.NFKC).replaceAll("[\\s\\p{Z}]+","");
     }
     static boolean urgent(String s) {
-        // 只忽略紧跟明确否定词的这一项，继续核对同一句中其余提示词。
-        var matches = URGENT.matcher(s);
-        while (matches.find()) {
-            if (matches.group("denied") == null) return true;
-        }
-        return false;
+        return URGENT.matcher(DENIED.matcher(s).replaceAll(" ")).find();
     }
 
     Interview answer(String line) {
         if (PRIVATE.matcher(line).find()) throw new TriageProblem(400,"PRIVATE_INPUT","请勿输入个人信息");
-        var matches=SIGNS.matcher(line);
+        var matches=SIGNS.matcher(DENIED.matcher(line).replaceAll(" "));
         var labels=new LinkedHashSet<String>();
-        while (matches.find()) {
-            if (matches.group("denied") == null) labels.add(ALIASES.get(matches.group("label")));
-        }
+        while (matches.find()) labels.add(ALIASES.get(matches.group()));
         String main=symptom.isEmpty() ? labels.stream().findFirst().orElse("") : symptom;
         if (main.isBlank()) throw new TriageProblem(400,"UNKNOWN_SYMPTOM","请用模拟症状描述主要不适，例如咳嗽或皮疹");
         labels.remove(main);
-        var times=TIME.matcher(line);
-        String time=duration.isEmpty() && times.find() ? times.group() : duration;
+        String time=duration.isEmpty() ? InterviewDuration.extract(line) : duration;
         String other=labels.stream().findFirst().orElse(NONE.matcher(line).find()?"没有":extra);
         var next=new Interview(main,time,other);
         if (next.equals(this)) throw new TriageProblem(400,"MISSING_INPUT",time.isBlank()

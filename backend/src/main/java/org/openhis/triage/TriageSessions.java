@@ -29,6 +29,7 @@ class TriageSessions {
     }
 
     static final class Session {
+        final UUID modelConversation = UUID.randomUUID();
         final String owner = UUID.randomUUID().toString();
         volatile Instant expires = Instant.now().plus(TTL);
         int revision;
@@ -63,12 +64,12 @@ class TriageSessions {
     private final Map<String,Session> sessions=new ConcurrentHashMap<>();
     private final SecureRandom random=new SecureRandom();
 
-    synchronized Start create(String question) {
+    synchronized Start create(Session session, String question) {
         if (sessions.size()>=512) throw new TriageProblem(429,"BUSY","当前会话较多，请稍后重试");
         byte[] bytes=new byte[32];
         random.nextBytes(bytes);
         var token=Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        var session=new Session();
+        session.expires=Instant.now().plus(TTL);
         session.question=question;
         sessions.put(key(token),session);
         return new Start(token,session.snapshot());

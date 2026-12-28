@@ -20,7 +20,7 @@ function startView() {
   return {
     steps: ['描述症状', '选择科室', '选择医生', '确认挂号'],
     step: 1, phase: '', question: '', locked: false, pending: '', needsSync: false, error: '',
-    badge: { kind: 'pending', label: '' }, canRestart: false, focusInput: false,
+    badge: { kind: 'pending', label: '' }, canRestart: false, focusInput: false, needsManualCheck: false,
     input: '', history: [], options: [], placeholder: '', retry: false,
     answered: 0, summary: [], missingHint: '', hasInfo: false,
     recommended: null, alternatives: [], lastChoice: '', deptNotice: '', departmentName: '',
@@ -109,6 +109,7 @@ function render(session) {
   const view = startView()
   const { state, pending, needsSync, error } = session
   Object.assign(view, { pending, needsSync, error, locked: !!pending || needsSync })
+  if (session.needsManualCheck) return { ...view, step: 4, locked: true, needsManualCheck: true }
   if (!state) return view
   view.phase = state.phase
   view.question = state.question

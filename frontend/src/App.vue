@@ -9,7 +9,7 @@ import DoctorSchedule from './features/doctors/DoctorSchedule.vue'
 import BookingReview from './features/booking/BookingReview.vue'
 
 const steps = ['描述症状', '选择科室', '选择医生', '确认挂号']
-const { state, step, pending, error, needsSync, run, confirmBooking, back } = useTriage()
+const { state, step, pending, error, needsSync, needsManualCheck, restartAfterCheck, run, confirmBooking, back } = useTriage()
 const locked = computed(() => !!pending.value || needsSync.value)
 const reviewSync = computed(() => step.value === 4 && needsSync.value)
 const dialog = ref<globalThis.HTMLDialogElement>()
@@ -50,7 +50,13 @@ function restart() {
     </header>
 
     <main :class="{ 'intake-main': step === 1 && state?.phase !== 'URGENT', 'review-main': step === 4 }" :aria-busy="!!pending">
-      <template v-if="!state">
+      <section v-if="needsManualCheck" class="urgent">
+        <WarningFilled />
+        <h1>挂号结果待核验</h1>
+        <p role="alert">会话已过期或中断，挂号可能已成功。请先联系维护者核对挂号结果，避免重复挂号。</p>
+        <button class="secondary" @click="restartAfterCheck">已核对结果，重新导诊</button>
+      </section>
+      <template v-else-if="!state">
         <div class="starting">
           <img class="mascot" src="/assistant.svg" alt="" />
           <h1>您好，我是<span>云诊助手</span></h1>
