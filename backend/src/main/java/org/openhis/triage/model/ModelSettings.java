@@ -36,6 +36,11 @@ final class ModelSettings {
         for (var source : env.getPropertySources()) {
             // Spring Boot 的合并视图会跨来源按字段取值，跳过它以便核对实际来源。
             if (!source.getName().equals("configurationProperties") && keys.stream().anyMatch(source::containsProperty)) {
+                // 单独注入密钥时禁止回退到默认本地地址，必须明确指定接收密钥的服务。
+                if (!Objects.toString(source.getProperty("his.ai.api-key"), "").isEmpty()
+                        && keys.stream().anyMatch(key -> Objects.toString(source.getProperty(key), "").isBlank())) {
+                    throw new IllegalArgumentException("配置 API Key 时须在同一来源填写模式、Base URL 和模型名称");
+                }
                 return source;
             }
         }

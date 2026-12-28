@@ -67,6 +67,28 @@ class ModelSettingsTest {
     }
 
     @Test
+    void credentialsRequireAnExplicitDestinationInTheSameSource() {
+        var env = new MockEnvironment().withProperty("his.ai.mode", "cloud")
+                .withProperty("his.ai.base-url", GO).withProperty("his.ai.api-key", "previous")
+                .withProperty("his.ai.model", "demo");
+        for (var partial : List.<Map<String, Object>>of(
+                Map.of("his.ai.api-key", SAMPLE),
+                Map.of("his.ai.mode", "local", "his.ai.api-key", SAMPLE, "his.ai.model", "demo"),
+                Map.of("his.ai.base-url", "http://localhost:8081/v1", "his.ai.api-key", SAMPLE, "his.ai.model", "demo"),
+                Map.of("his.ai.mode", "local", "his.ai.base-url", "http://localhost:8081/v1", "his.ai.api-key", SAMPLE))) {
+            env.getPropertySources().addFirst(new MapPropertySource("override", partial));
+            assertThatThrownBy(() -> new ModelSettings(env)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageNotContaining(SAMPLE).hasMessageNotContaining("previous");
+        }
+        env.getPropertySources().addFirst(new MapPropertySource("override", Map.of(
+                "his.ai.mode", "local", "his.ai.base-url", "http://localhost:8081/v1",
+                "his.ai.api-key", SAMPLE, "his.ai.model", "demo")));
+        var request = new ModelSettings(env).request("{}", UUID.randomUUID());
+        assertThat(request.uri().getPort()).isEqualTo(8081);
+        assertThat(request.headers().firstValue("Authorization")).contains("Bearer " + SAMPLE);
+    }
+
+    @Test
     void refusesMixedModesUnsafeUrlAndMissingRequiredValuesWithoutEchoingCredentials() {
         for (String bad : List.of("http://api.example.org", "https://localhost.", "https://127.0.0.2",
                 "https://[::1]", "https://[::ffff:127.0.0.1]", "https://0.0.0.0", "",
