@@ -216,7 +216,7 @@ class TriageApiTest {
     @Test
     void denialOfOneSymptomDoesNotEndTheInterviewOrAnswerForAllOthers() throws Exception {
         for (var denial : List.of("没有胸痛", "无胸口疼", "否认呼吸困难", "不伴有胸痛", "未出现抽搐",
-                "没有胸痛，也没有呼吸困难")) {
+                "没有胸痛，也没有呼吸困难", "否认胸痛和呼吸困难", "无发热、胸痛。")) {
             var key = start();
             var next = send(key, 0, "咳嗽3天，" + denial);
             phase(next, "ASKING", 1);
@@ -248,8 +248,12 @@ class TriageApiTest {
     @Test
     void negationCannotHideAnotherUrgentMention() throws Exception {
         for (var text : List.of("没有胸痛但呼吸困难", "胸痛，无抽搐", "昨天没有胸痛，今天胸痛",
-                "不是没有胸痛", "不能否认胸痛")) {
-            phase(send(start(), 0, text), "URGENT", 1);
+                "不是没有胸痛", "不能否认胸痛", "咳嗽3天，无发热、胸痛持续加重",
+                "牙痛3天，否认抽搐和呼吸困难已持续2小时")) {
+            var key = start();
+            phase(send(key, 0, text), "URGENT", 1);
+            error(postBody(key, "/departments/select", Map.of("revision", 1, "departmentId", 1), 409),
+                    "INVALID_PHASE");
         }
         verify(model, never()).recommend(anyString(), anyString(), anyString(), any(UUID.class));
         assertThat(bookings()).isZero();

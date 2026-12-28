@@ -36,7 +36,7 @@ class InterviewTest {
     @Test
     void deniedListsDoNotEndIntakeOrInventAnAnswerForOtherSymptoms() {
         for (String denial : List.of("否认胸痛和呼吸困难", "没有胸痛、抽搐以及呼吸困难",
-                "无发热及胸痛", "否认胸痛与咳嗽", "不伴咳嗽或发热")) {
+                "无发热及胸痛", "无发热、胸痛。", "否认发热、胸痛和抽搐，", "否认胸痛与咳嗽", "不伴咳嗽或发热")) {
             String text = Interview.clean("牙痛3天，" + denial);
             assertThat(Interview.urgent(text)).as(denial).isFalse();
             var intake = Interview.EMPTY.answer(text);
@@ -51,6 +51,8 @@ class InterviewTest {
     void separateOrUncertainUrgentMentionsStillStopIntake() {
         for (String text : List.of("没有胸痛但呼吸困难", "没有胸痛，呼吸困难", "没有胸痛和咳嗽但有抽搐",
                 "没有胸痛和呼吸困难，后来胸痛", "否认胸痛和突然呼吸困难", "否认胸痛和有呼吸困难",
+                "咳嗽3天，无发热、胸痛持续加重", "无发热及呼吸困难一小时", "无咳嗽、胸痛和抽搐刚刚开始",
+                "否认发热和胸痛反复发作", "否认咳嗽、胸痛明显加重，伴鼻塞",
                 "不能否认胸痛和呼吸困难", "未否认呼吸困难", "不是没有胸痛", "抽搐，无咳嗽和胸痛")) {
             assertThat(Interview.urgent(Interview.clean(text))).as(text).isTrue();
         }

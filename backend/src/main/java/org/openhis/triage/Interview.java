@@ -24,11 +24,14 @@ record Interview(String symptom, String duration, String extra) {
             entry("扭伤","扭伤"),entry("崴脚","扭伤"),entry("关节痛","关节痛"),entry("关节疼","关节痛"));
     private static final Pattern SIGNS = Pattern.compile(String.join("|", ALIASES.keySet()));
     private static final String SIGN = "(?:" + URGENT.pattern() + "|" + SIGNS.pattern() + ")";
-    // 否定仅跨越紧邻的并列词。遇到转折、逗号、肯定词或新句就恢复逐项检查。
+    // 仅在并列各项都是独立症状词且整组结束时延续否定。遇到“无发热、胸痛持续加重”
+    // 等带后续描述的语句，仅排除第一项，余下内容仍需单独检查。
+    private static final String DENIED_LIST = "(?:(?:(?:、|和|及|以及|与|或|或者)" + SIGN
+            + ")+(?=$|[,，。.!！?？;；]|但|却|不过|然而))?";
     private static final Pattern DENIED = Pattern.compile(
             "(?<!有|不|未|没|无|非|不是|无法|不能|难以|不敢)"
             + "(?:没有|没|无|不伴随?|否认有?|未见|未|不是|不)(?:出现|发生|过|伴随|伴有|有)?"
-            + SIGN + "(?:(?:、|和|及|以及|与|或|或者)" + SIGN + ")*");
+            + SIGN + DENIED_LIST);
     private static final Pattern NONE = Pattern.compile("^(没有|无|没|否|没有了|都没有)[。.!！]?$|无其他|没有其[他它]|没有伴随|无伴随");
 
     static String clean(String text) {
